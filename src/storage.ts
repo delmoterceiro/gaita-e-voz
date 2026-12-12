@@ -1,0 +1,45 @@
+// Progresso salvo no aparelho (localStorage), sem login.
+
+const KEY = 'gaitavoz-v1';
+
+export interface Progress {
+  /** Melhor tempo (s) por id de lição. */
+  best: Record<string, number>;
+  /** Lições concluídas no total. */
+  sessions?: number;
+}
+
+export function loadProgress(storage: Storage | undefined = globalThis.localStorage): Progress {
+  let p: Partial<Progress> = {};
+  try {
+    p = JSON.parse(storage?.getItem(KEY) || '{}');
+  } catch {
+    /* dados corrompidos: começa do zero */
+  }
+  return { ...p, best: p.best || {} };
+}
+
+export function saveProgress(p: Progress, storage: Storage | undefined = globalThis.localStorage): void {
+  try {
+    storage?.setItem(KEY, JSON.stringify(p));
+  } catch {
+    /* armazenamento cheio ou bloqueado */
+  }
+}
+
+/** Registra uma lição concluída. Retorna o recorde anterior (se havia). */
+export function recordLesson(p: Progress, id: string, seconds: number): number | undefined {
+  const old = p.best[id];
+  if (!old || seconds < old) p.best[id] = seconds;
+  p.sessions = (p.sessions || 0) + 1;
+  return old;
+}
+
+/** Pede ao navegador para não apagar os dados do app (PWA instalado). */
+export async function requestPersistentStorage(): Promise<void> {
+  try {
+    if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
+  } catch {
+    /* sem suporte */
+  }
+}

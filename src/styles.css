@@ -1,0 +1,60 @@
+/* Base */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1013);--ink:light-dark(#15171c,#eef0f3);--mut:light-dark(#5b616b,#9aa1ab);--card:light-dark(#f1f2f4,#1a1c21);--line:light-dark(#dde0e4,#2a2d34);--acc:#d9232c;--band:light-dark(#b3121b,#7d0d13);--ok:light-dark(#0b8146,#38c47c);--warn:light-dark(#b45a00,#f0a03c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,.big{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0}
+button,select{font:inherit;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Cabeçalho e abas */
+header{background:var(--band);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 0}
+header h1{font-size:clamp(28px,6vw,40px);font-weight:800}
+header p{margin:6px 0 14px;opacity:.85;font-size:15px}
+nav{display:flex;gap:6px}
+nav button{flex:1;border:0;border-radius:12px 12px 0 0;background:rgba(255,255,255,.14);color:#fff;font-weight:600}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+
+/* Nota detectada e medidor */
+.stage{padding:20px 0 8px;text-align:center}
+.big{font-size:clamp(56px,16vw,96px);font-weight:800}
+.sub{color:var(--mut);margin-top:4px;min-height:1.5em}
+.hole{display:inline-block;margin-top:10px;font:800 26px Outfit,sans-serif;background:var(--ink);color:var(--bg);border-radius:10px;padding:2px 14px;min-width:70px}
+.meter{position:relative;height:34px;margin:18px auto 6px;max-width:520px;border-radius:17px;background:linear-gradient(90deg,var(--card) 0 35%,color-mix(in srgb,var(--ok) 28%,var(--card)) 35% 65%,var(--card) 65%);border:1px solid var(--line)}
+.needle{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;left:50%;border-radius:2px;background:var(--acc);transition:left .08s}
+.scale{display:flex;justify-content:space-between;max-width:520px;margin:0 auto;font-size:13px;color:var(--mut)}
+
+/* Diagrama da gaita */
+.harp{margin:18px 0 6px;border-radius:14px;padding:10px 8px;background:linear-gradient(#eef1f4,#b8c0c9);box-shadow:inset 0 1px 0 #fff,0 2px 8px rgba(0,0,0,.18)}
+.row{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.cell{font-size:12px;text-align:center;color:#2b2f36;padding:4px 0;border-radius:6px;transition:background .1s}
+.num{font:800 15px Outfit,sans-serif;color:#fff;background:#3a2a1e;border-radius:4px;padding:6px 0;text-align:center}
+.cell.on{background:var(--acc);color:#fff;font-weight:600}
+.cell.tgt{outline:2px dashed var(--acc);outline-offset:-2px}
+.legend{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+
+/* Controles */
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.ctl .main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:15px}
+.file{position:relative;overflow:hidden;display:inline-flex;align-items:center}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
+.msg{font-size:14px;color:var(--mut);margin:-6px 0 12px}
+.msg.err{color:var(--warn)}
+
+/* Painéis */
+.panel{background:var(--card);border-radius:16px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:24px;font-weight:800;margin-bottom:6px}
+.panel p{margin:6px 0}
+.seq{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chip{font:800 18px Outfit,sans-serif;min-width:52px;text-align:center;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg)}
+.chip.cur{border-color:var(--acc)}
+.chip.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.chip.miss{border-color:var(--warn);color:var(--warn)}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .1s}
+.tip{font-size:14px;color:var(--mut)}
+.hide{display:none}
+.report{margin-top:12px;font-size:15px}

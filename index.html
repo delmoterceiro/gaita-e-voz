@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gaita e voz</title>
+<meta name="description" content="Estudo de gaita diatônica em Dó e canto para iniciantes, com detecção de nota pelo microfone.">
+<meta name="theme-color" content="#b3121b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gaita e voz">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Gaita e voz</h1>
+    <p>Protótipo · gaita diatônica em Dó (C)</p>
+    <nav role="tablist">
+      <button role="tab" id="t-det" data-m="det" aria-selected="true">Detector</button>
+      <button role="tab" id="t-lic" data-m="lic" aria-selected="false">Lição de gaita</button>
+      <button role="tab" id="t-can" data-m="can" aria-selected="false">Canto</button>
+    </nav>
+  </div>
+</header>
+
+<section class="stage wrap" aria-live="polite">
+  <div class="big" id="note">—</div>
+  <div class="sub" id="sub">Ligue o microfone ou envie uma gravação</div>
+  <div class="hole" id="hole">furo</div>
+  <div class="meter" aria-hidden="true"><div class="needle" id="needle"></div></div>
+  <div class="scale"><span>grave</span><span>afinado</span><span>agudo</span></div>
+</section>
+
+<section class="wrap">
+  <div class="harp" aria-label="Diagrama da gaita em Dó">
+    <div class="row" id="blow"></div>
+    <div class="row" id="nums" style="margin:4px 0"></div>
+    <div class="row" id="draw"></div>
+  </div>
+  <div class="legend"><span>Cima: sopro</span><span>Baixo: aspirado (–)</span></div>
+</section>
+
+<section class="wrap">
+  <div class="ctl">
+    <button class="main" id="mic">Ligar microfone</button>
+    <span class="file"><button tabindex="-1" aria-hidden="true">Gravar ou enviar áudio</button><input id="file" type="file" accept="audio/*" capture aria-label="Gravar ou enviar áudio"></span>
+    <label>Margem
+      <select id="tol"><option value="50">Generosa</option><option value="30" selected>Normal</option><option value="15">Exigente</option></select>
+    </label>
+  </div>
+  <p class="msg" id="msg"></p>
+</section>
+
+<main class="wrap">
+  <section class="panel" id="p-det">
+    <h2>Toque ou cante qualquer nota</h2>
+    <p>O app mostra a nota, o furo correspondente na gaita em Dó e se você está afinado.</p>
+    <p class="tip">Dica: sopre suave, com a boca relaxada, mirando um furo só. Se aparecerem notas trocando rápido, você está pegando dois furos.</p>
+    <div class="report" id="r-det"></div>
+  </section>
+
+  <section class="panel hide" id="p-lic">
+    <h2 id="l-title">Lição</h2>
+    <label>Lição <select id="lsel"></select></label>
+    <div class="seq" id="lseq"></div>
+    <div class="bar"><i id="lbar"></i></div>
+    <p id="lstat">Toque o furo destacado e segure até ele ficar verde.</p>
+    <div class="ctl"><button id="lref">Ouvir a nota</button><button id="lreset">Recomeçar</button></div>
+    <p class="tip" id="lbest"></p>
+    <div class="report" id="r-lic"></div>
+  </section>
+
+  <section class="panel hide" id="p-can">
+    <h2>Cante e segure a nota</h2>
+    <label>Sua voz <select id="vsel"><option value="grave">Mais grave (masculina)</option><option value="aguda">Mais aguda (feminina)</option></select></label>
+    <div class="seq" id="cseq"></div>
+    <div class="bar"><i id="cbar"></i></div>
+    <p id="cstat">Ouça a nota, depois cante "u" ou "a" e sustente por 1,5 segundo.</p>
+    <div class="ctl"><button id="cref">Ouvir a nota</button><button id="creset">Recomeçar</button></div>
+    <p class="tip">Vale cantar na oitava que for confortável. Antes, aqueça a voz com 1 minuto de "brrr" com os lábios, e pare se sentir a garganta arranhar.</p>
+    <div class="report" id="r-can"></div>
+  </section>
+</main>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaita e voz · protótipo</title>
+<meta name="claude:search" content="Protótipo de app de estudo de gaita diatônica em Dó e de canto. Detecta a nota tocada ou cantada, mostra o furo da gaita (sopro ou aspirado) num diagrama dos 10 furos e um medidor de afinação. Tem lições guiadas de gaita e um modo de canto com notas-alvo, ao vivo pelo microfone ou analisando um áudio gravado. Parecido com um afinador ou um app como Yousician.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1013);--ink:light-dark(#15171c,#eef0f3);--mut:light-dark(#5b616b,#9aa1ab);--card:light-dark(#f1f2f4,#1a1c21);--line:light-dark(#dde0e4,#2a2d34);--acc:#d9232c;--band:light-dark(#b3121b,#7d0d13);--ok:light-dark(#0b8146,#38c47c);--warn:light-dark(#b45a00,#f0a03c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0}
+button,select{font:inherit;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer}
+button:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff;padding:18px 0 0}
+header h1{font-size:clamp(28px,6vw,40px);font-weight:800}
+header p{margin:6px 0 14px;opacity:.85;font-size:15px}
+nav{display:flex;gap:6px}
+nav button{flex:1;border:0;border-radius:12px 12px 0 0;background:rgba(255,255,255,.14);color:#fff;font-weight:600}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Gaita e voz</h1>
+    <p>Protótipo · gaita diatônica em Dó (C)</p>
+    <nav role="tablist">
+      <button role="tab" id="t-det" data-m="det" aria-selected="true">Detector</button>
+      <button role="tab" id="t-lic" data-m="lic" aria-selected="false">Lição de gaita</button>
+      <button role="tab" id="t-can" data-m="can" aria-selected="false">Canto</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+.stage{padding:20px 0 8px;text-align:center}
+.big{font-size:clamp(56px,16vw,96px);font-weight:800}
+.sub{color:var(--mut);margin-top:4px;min-height:1.5em}
+.hole{display:inline-block;margin-top:10px;font:800 26px Outfit,sans-serif;background:var(--ink);color:var(--bg);border-radius:10px;padding:2px 14px;min-width:70px}
+.meter{position:relative;height:34px;margin:18px auto 6px;max-width:520px;border-radius:17px;background:linear-gradient(90deg,var(--card) 0 35%,color-mix(in srgb,var(--ok) 28%,var(--card)) 35% 65%,var(--card) 65%);border:1px solid var(--line)}
+.needle{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;left:50%;border-radius:2px;background:var(--acc);transition:left .08s}
+.scale{display:flex;justify-content:space-between;max-width:520px;margin:0 auto;font-size:13px;color:var(--mut)}
+</style>
+<section class="stage wrap" aria-live="polite">
+  <div class="big" id="note">—</div>
+  <div class="sub" id="sub">Ligue o microfone ou envie uma gravação</div>
+  <div class="hole" id="hole">furo</div>
+  <div class="meter" aria-hidden="true"><div class="needle" id="needle"></div></div>
+  <div class="scale"><span>grave</span><span>afinado</span><span>agudo</span></div>
+</section>
+
+<style>
+.harp{margin:18px 0 6px;border-radius:14px;padding:10px 8px;background:linear-gradient(#eef1f4,#b8c0c9);box-shadow:inset 0 1px 0 #fff,0 2px 8px rgba(0,0,0,.18)}
+.row{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.cell{font-size:12px;text-align:center;color:#2b2f36;padding:4px 0;border-radius:6px;transition:background .1s}
+.num{font:800 15px Outfit,sans-serif;color:#fff;background:#3a2a1e;border-radius:4px;padding:6px 0;text-align:center}
+.cell.on{background:var(--acc);color:#fff;font-weight:600}
+.cell.tgt{outline:2px dashed var(--acc);outline-offset:-2px}
+.legend{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+</style>
+<section class="wrap">
+  <div class="harp" aria-label="Diagrama da gaita em Dó">
+    <div class="row" id="blow"></div>
+    <div class="row" id="nums" style="margin:4px 0"></div>
+    <div class="row" id="draw"></div>
+  </div>
+  <div class="legend"><span>Cima: sopro</span><span>Baixo: aspirado (–)</span></div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.ctl .main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:15px}
+.file{position:relative;overflow:hidden;display:inline-flex;align-items:center}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
+.msg{font-size:14px;color:var(--mut);margin:-6px 0 12px}
+.msg.err{color:var(--warn)}
+</style>
+<section class="wrap">
+  <div class="ctl">
+    <button class="main" id="mic">Ligar microfone</button>
+    <span class="file"><button tabindex="-1" aria-hidden="true">Gravar ou enviar áudio</button><input id="file" type="file" accept="audio/*" capture aria-label="Gravar ou enviar áudio"></span>
+    <label>Margem
+      <select id="tol"><option value="50">Generosa</option><option value="30" selected>Normal</option><option value="15">Exigente</option></select>
+    </label>
+  </div>
+  <p class="msg" id="msg"></p>
+</section>
+
+<style>
+.panel{background:var(--card);border-radius:16px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:24px;font-weight:800;margin-bottom:6px}
+.panel p{margin:6px 0}
+.seq{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chip{font:800 18px Outfit,sans-serif;min-width:52px;text-align:center;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg)}
+.chip.cur{border-color:var(--acc)}
+.chip.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.chip.miss{border-color:var(--warn);color:var(--warn)}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .1s}
+.tip{font-size:14px;color:var(--mut)}
+.hide{display:none}
+.report{margin-top:12px;font-size:15px}
+</style>
+<main class="wrap">
+  <section class="panel" id="p-det">
+    <h2>Toque ou cante qualquer nota</h2>
+    <p>O app mostra a nota, o furo correspondente na gaita em Dó e se você está afinado.</p>
+    <p class="tip">Dica: sopre suave, com a boca relaxada, mirando um furo só. Se aparecerem notas trocando rápido, você está pegando dois furos.</p>
+    <div class="report" id="r-det"></div>
+  </section>
+
+  <section class="panel hide" id="p-lic">
+    <h2 id="l-title">Lição</h2>
+    <label>Lição <select id="lsel"></select></label>
+    <div class="seq" id="lseq"></div>
+    <div class="bar"><i id="lbar"></i></div>
+    <p id="lstat">Toque o furo destacado e segure até ele ficar verde.</p>
+    <div class="ctl"><button id="lref">Ouvir a nota</button><button id="lreset">Recomeçar</button></div>
+    <p class="tip" id="lbest"></p>
+    <div class="report" id="r-lic"></div>
+  </section>
+
+  <section class="panel hide" id="p-can">
+    <h2>Cante e segure a nota</h2>
+    <label>Sua voz <select id="vsel"><option value="grave">Mais grave (masculina)</option><option value="aguda">Mais aguda (feminina)</option></select></label>
+    <div class="seq" id="cseq"></div>
+    <div class="bar"><i id="cbar"></i></div>
+    <p id="cstat">Ouça a nota, depois cante "u" ou "a" e sustente por 1,5 segundo.</p>
+    <div class="ctl"><button id="cref">Ouvir a nota</button><button id="creset">Recomeçar</button></div>
+    <p class="tip">Vale cantar na oitava que for confortável. Antes, aqueça a voz com 1 minuto de "brrr" com os lábios, e pare se sentir a garganta arranhar.</p>
+    <div class="report" id="r-can"></div>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const NM=['Dó','Dó#','Ré','Ré#','Mi','Fá','Fá#','Sol','Sol#','Lá','Lá#','Si'];
+const LT=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const BLOW=[60,64,67,72,76,79,84,88,91,96], DRAW=[62,67,71,74,77,81,83,86,89,93];
+const BENDS={61:"-1'",65:"-2''",66:"-2'",68:"-3'''",69:"-3''",70:"-3'",73:"-4'",80:"-6'",87:"8'",90:"9'",94:"10''",95:"10'"};
+const H2M={};BLOW.forEach((m,i)=>H2M[String(i+1)]=m);DRAW.forEach((m,i)=>H2M['-'+(i+1)]=m);
+const LESSONS=[
+ {id:'l1',t:'1 · Primeiro par: 4 e -4',seq:['4','-4','4','-4']},
+ {id:'l2',t:'2 · Subindo: do 4 ao 6',seq:['4','-4','5','-5','6']},
+ {id:'l3',t:'3 · Sobe e desce',seq:['4','-4','5','-5','6','-5','5','-4','4']},
+ {id:'l4',t:'4 · Escala de Dó (4 ao 7)',seq:['4','-4','5','-5','6','-6','-7','7']}];
+const VOICE={grave:[48,50,52,53,55],aguda:[60,62,64,65,67]};
+const nameOf=m=>NM[((m%12)+12)%12]+' ('+LT[((m%12)+12)%12]+(Math.floor(m/12)-1)+')';
+const holeOf=m=>{const b=BLOW.indexOf(m),d=DRAW.indexOf(m);
+ if(m===67)return '-2 ou 3'; if(b>=0)return String(b+1); if(d>=0)return '-'+(d+1);
+ return BENDS[m]?BENDS[m]+' bend':'—';};
+
+let store={};try{store=JSON.parse(localStorage.getItem('gaitavoz-v1')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('gaitavoz-v1',JSON.stringify(store))}catch(e){}};
+store.best=store.best||{};
+
+let mode='det', tol=30, live=false, ac=null, an=null, buf=null, raf=0, last=0, hist=[], mute=0;
+let L={i:0,step:0,hold:0,t0:0,done:false}, C={v:'grave',i:0,hold:0,done:false};
+
+// diagrama
+$('blow').innerHTML=BLOW.map(m=>`<div class="cell" data-m="${m}">${NM[m%12]}</div>`).join('');
+$('nums').innerHTML=BLOW.map((m,i)=>`<div class="num">${i+1}</div>`).join('');
+$('draw').innerHTML=DRAW.map(m=>`<div class="cell" data-m="${m}">${NM[m%12]}</div>`).join('');
+const cells=[...document.querySelectorAll('.cell')];
+function harp(on,tgt){cells.forEach(c=>{const m=+c.dataset.m;c.classList.toggle('on',m===on);c.classList.toggle('tgt',m===tgt)})}
+
+// abas
+function setMode(m){mode=m;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.m===m));
+ ['det','lic','can'].forEach(k=>$('p-'+k).classList.toggle('hide',k!==m));
+ try{if(location.hash!=='#'+m)location.hash=m}catch(e){}
+ renderL();renderC();}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$('tol').onchange=e=>tol=+e.target.value;
+
+// lição
+$('lsel').innerHTML=LESSONS.map((l,i)=>`<option value="${i}">${l.t}</option>`).join('');
+$('lsel').onchange=e=>{L={i:+e.target.value,step:0,hold:0,t0:0,done:false};renderL()};
+$('lreset').onclick=()=>{L={i:L.i,step:0,hold:0,t0:0,done:false};$('r-lic').textContent='';renderL()};
+function renderL(marks){const les=LESSONS[L.i];$('l-title').textContent=les.t.replace(/^\d · /,'');
+ $('lseq').innerHTML=les.seq.map((h,k)=>{let c=marks?(marks[k]?'ok':'miss'):(k<L.step?'ok':k===L.step&&!L.done?'cur':'');return `<span class="chip ${c}">${h}</span>`}).join('');
+ const b=store.best[les.id];$('lbest').textContent=b?`Seu melhor tempo nesta lição: ${b.toFixed(1)} s`:'';
+ if(mode==='lic')harp(null,L.done?null:H2M[les.seq[L.step]]);}
+function lessonFrame(r,cents,dt){const les=LESSONS[L.i];if(L.done)return;const t=H2M[les.seq[L.step]];
+ if(r===t&&Math.abs(cents)<=tol){if(!L.t0)L.t0=performance.now();L.hold+=dt}else L.hold=Math.max(0,L.hold-dt*2);
+ $('lbar').style.width=Math.min(100,L.hold/350*100)+'%';
+ if(L.hold>=350){L.step++;L.hold=0;$('lbar').style.width='0';
+  if(L.step>=les.seq.length){L.done=true;const s=(performance.now()-L.t0)/1000;
+   const old=store.best[les.id];if(!old||s<old)store.best[les.id]=s;store.sessions=(store.sessions||0)+1;save();
+   $('lstat').textContent=`Pronto! ${s.toFixed(1)} s.`+(old&&s<old?' Novo recorde!':'')+' Repita até fazer sem olhar a tela.';}
+  else $('lstat').textContent='Boa! Agora o '+les.seq[L.step]+'.';renderL();}}
+
+// canto
+$('vsel').onchange=e=>{C={v:e.target.value,i:0,hold:0,done:false};renderC()};
+$('creset').onclick=()=>{C={v:C.v,i:0,hold:0,done:false};$('r-can').textContent='';renderC()};
+function renderC(res){const seq=VOICE[C.v];
+ $('cseq').innerHTML=seq.map((m,k)=>{let c=res?(res[k]?'ok':'miss'):(k<C.i?'ok':k===C.i&&!C.done?'cur':'');return `<span class="chip ${c}">${NM[m%12]}</span>`}).join('');
+ if(mode==='can')harp(null,null);}
+function cantoFrame(r,cents,dt){if(C.done)return;const t=VOICE[C.v][C.i];
+ const match=((r-t)%12+12)%12===0&&Math.abs(cents)<=tol;
+ if(match)C.hold+=dt;else C.hold=Math.max(0,C.hold-dt);
+ $('cbar').style.width=Math.min(100,C.hold/1500*100)+'%';
+ $('cstat').textContent=match?(r===t?'Afinado, segure…':'Afinado (outra oitava, vale!), segure…'):'Alvo: '+nameOf(t)+(r?(r<t||(r===t&&cents<0)?' · suba um pouco':' · desça um pouco'):'');
+ if(C.hold>=1500){C.i++;C.hold=0;if(C.i>=VOICE[C.v].length){C.done=true;$('cstat').textContent='Sequência completa! Grave-se cantando e compare com a nota de referência.'}renderC()}}
+
+// referência sonora
+function tone(m){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+ const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=440*2**((m-69)/12);
+ const n=ac.currentTime;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(.3,n+.05);g.gain.linearRampToValueAtTime(0,n+1.2);
+ o.connect(g).connect(ac.destination);o.start(n);o.stop(n+1.25);mute=performance.now()+1500;}catch(e){}}
+$('lref').onclick=()=>{const les=LESSONS[L.i];if(!L.done)tone(H2M[les.seq[L.step]])};
+$('cref').onclick=()=>{if(!C.done)tone(VOICE[C.v][C.i])};
+
+// detecção de altura (YIN)
+function yin(b,sr,fmin,fmax){let n=b.length,e=0;for(let i=0;i<n;i++)e+=b[i]*b[i];if(Math.sqrt(e/n)<.012)return 0;
+ const tmin=Math.floor(sr/fmax),tmax=Math.min(Math.floor(sr/fmin),n>>1),w=n-tmax,c=new Float32Array(tmax+2);
+ let sum=0;c[0]=1;for(let t=1;t<=tmax+1&&t<n-w;t++){let s=0;for(let i=0;i<w;i++){const x=b[i]-b[i+t];s+=x*x}sum+=s;c[t]=sum?s*t/sum:1}
+ let t=-1;for(let k=tmin;k<tmax;k++){if(c[k]<.15){while(k+1<tmax&&c[k+1]<c[k])k++;t=k;break}}
+ if(t<0){let mi=tmin;for(let k=tmin;k<tmax;k++)if(c[k]<c[mi])mi=k;if(c[mi]>.3)return 0;t=mi}
+ const a=c[t-1],m=c[t],z=c[t+1],d=a-2*m+z,sh=d?(a-z)/(2*d):0;return sr/(t+sh);}
+
+function show(f,dt){
+ if(!f){$('note').textContent='—';$('sub').textContent=live?'Ouvindo…':'';$('hole').textContent='furo';$('needle').style.left='50%';
+  if(mode==='det')harp(null,null);if(mode==='lic')L.hold=Math.max(0,L.hold-dt*2);return}
+ const mm=69+12*Math.log2(f/440),r=Math.round(mm),cents=Math.round((mm-r)*100);
+ $('note').textContent=NM[(r%12+12)%12];$('sub').textContent=nameOf(r)+' · '+f.toFixed(0)+' Hz · '+(cents>0?'+':'')+cents+' cents';
+ $('hole').textContent=holeOf(r);$('needle').style.left=(50+Math.max(-50,Math.min(50,cents)))+'%';
+ const tgt=mode==='lic'&&!L.done?H2M[LESSONS[L.i].seq[L.step]]:null;
+ if(mode!=='can')harp(r===67&&!tgt?67:r,tgt);
+ if(mode==='lic')lessonFrame(r,cents,dt);if(mode==='can')cantoFrame(r,cents,dt);}
+
+function loop(ts){raf=requestAnimationFrame(loop);const dt=last?ts-last:16;last=ts;
+ an.getFloatTimeDomainData(buf);let f=performance.now()<mute?0:yin(buf,ac.sampleRate,70,2200);
+ hist.push(f);if(hist.length>5)hist.shift();const v=hist.filter(x=>x>0).sort((a,b)=>a-b);
+ show(v.length>=3?v[v.length>>1]:0,dt);}
+
+$('mic').onclick=async()=>{
+ if(live){cancelAnimationFrame(raf);live=false;$('mic').textContent='Ligar microfone';show(0,0);return}
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
+  an=ac.createAnalyser();an.fftSize=2048;buf=new Float32Array(an.fftSize);ac.createMediaStreamSource(s).connect(an);
+  live=true;last=0;$('mic').textContent='Desligar microfone';msg('');raf=requestAnimationFrame(loop);
+ }catch(e){msg('Microfone indisponível aqui. Use "Gravar ou enviar áudio" ou abra o arquivo deste protótipo no Chrome do computador.',true)}};
+function msg(t,err){$('msg').textContent=t;$('msg').classList.toggle('err',!!err)}
+
+// análise de gravação
+$('file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+ try{msg('Analisando o áudio…');ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const ab=await ac.decodeAudioData(await file.arrayBuffer()),sr=ab.sampleRate,ch=ab.getChannelData(0);
+  const N=sr>50000?4096:2048,hop=Math.round(sr*.03),end=Math.min(ch.length-N,sr*40),fmin=mode==='can'?70:180,fr=[];
+  for(let p=0,k=0;p<end;p+=hop,k++){fr.push(yin(ch.subarray(p,p+N),sr,fmin,2200));if(k%60===0){msg('Analisando… '+Math.round(p/end*100)+'%');await new Promise(r=>setTimeout(r))}}
+  const segs=[];let cur=null,gap=0;
+  fr.forEach(f=>{if(!f){if(cur&&++gap>2){segs.push(cur);cur=null}return}gap=0;const mm=69+12*Math.log2(f/440),r=Math.round(mm);
+   if(cur&&cur.m===r){cur.n++;cur.c+=(mm-r)*100}else{if(cur)segs.push(cur);cur={m:r,n:1,c:(mm-r)*100}}});
+  if(cur)segs.push(cur);
+  const notes=segs.filter(s=>s.n*.03>=.12).map(s=>({m:s.m,d:s.n*.03,c:Math.round(s.c/s.n)}));
+  const col=[];notes.forEach(s=>{const l=col[col.length-1];if(l&&l.m===s.m){l.d+=s.d}else col.push({...s})});
+  msg(col.length?'':'Não encontrei notas claras. Grave mais perto, num lugar silencioso.',!col.length);
+  if(!col.length)return;
+  const lastN=col[col.length-1];show(440*2**((lastN.m+lastN.c/100-69)/12),0);
+  if(mode==='det')$('r-det').innerHTML='<b>Notas encontradas:</b><br>'+col.map(s=>holeOf(s.m)+' ('+NM[(s.m%12+12)%12]+')').join(' → ');
+  if(mode==='lic'){const seq=LESSONS[L.i].seq;let j=0;const marks=seq.map(h=>{const t=H2M[h];while(j<col.length&&col[j].m!==t)j++;if(j<col.length){j++;return true}return false});
+   const ok=marks.filter(Boolean).length;renderL(marks);
+   $('r-lic').innerHTML=`<b>Acertou ${ok} de ${seq.length}.</b> `+(ok===seq.length?'Sequência completa, parabéns!':'Faltou: '+seq.filter((h,k)=>!marks[k]).join(', ')+'.')+'<br>Você tocou: '+col.map(s=>holeOf(s.m)).join(' → ');}
+  if(mode==='can'){const seq=VOICE[C.v];let j=0;const res=seq.map(t=>{while(j<col.length&&!(((col[j].m-t)%12+12)%12===0&&col[j].d>=.5&&Math.abs(col[j].c)<=tol))j++;if(j<col.length){j++;return true}return false});
+   renderC(res);const ok=res.filter(Boolean).length;
+   $('r-can').innerHTML=`<b>${ok} de ${seq.length} notas afinadas e sustentadas.</b><br>Você cantou: `+col.filter(s=>s.d>=.3).map(s=>NM[(s.m%12+12)%12]+' '+(s.c>0?'+':'')+s.c).join(' → ')+' (cents)';}
+ }catch(err){msg('Não consegui ler esse áudio. Tente gravar em outro formato (MP3, WAV ou M4A do gravador do celular).',true)}};
+
+const h=location.hash.slice(1);setMode(['det','lic','can'].includes(h)?h:'det');
+}
+</script>
+</body>
+</html>

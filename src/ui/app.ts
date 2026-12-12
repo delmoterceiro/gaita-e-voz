@@ -1,7 +1,7 @@
 // Interface: liga os módulos de detecção, gaita, lições e canto à página.
 import { fullName, holeOf, noteName } from '../harmonica/harmonica';
 import { yin } from '../detection/yin';
-import { MedianSmoother, midiToFreq, toNote } from '../detection/pitch';
+import { MedianSmoother, SteadyNote, midiToFreq, toNote } from '../detection/pitch';
 import { analyzeFrames, framesToNotes, FMAX } from '../detection/analyze';
 import {
   VOICE, SING_HOLD_MS, matchSingingRecording, newSingState, singFrame, singTarget, type VoiceType,
@@ -30,6 +30,7 @@ export function startApp(): void {
   const firstUse = needsGuide(progress);
   const mic = new Mic();
   const smoother = new MedianSmoother(5, 3);
+  const steady = new SteadyNote();
   const dips = new DipDetector();
 
   let mode: Mode = 'det';
@@ -139,6 +140,14 @@ export function startApp(): void {
   };
 
   // ----- exibição -----
+  /** Acende o furo ouvido (null = nenhum), sem apagar o furo-alvo. */
+  function showHole(midi: number | null): void {
+    if (mode === 'can') return;
+    // com música ou exemplo tocando, quem acende a gaita é o player
+    if ((onSequence() && lesson.busy) || (mode === 'teo' && theory.busy)) return;
+    highlightHarp(midi, onSequence() ? lesson.target() : mode === 'teo' ? theory.target() : null);
+  }
+
   function show(f: number, dt: number): void {
     if (!f) {
       $('note').textContent = mic.live ? 'Toque uma nota' : 'Ligue o microfone';
@@ -147,7 +156,7 @@ export function startApp(): void {
       $('hole').textContent = '';
       detStaff.heard(null, false);
       $('needle').style.left = '50%';
-      if (mode === 'det') highlightHarp(null, null);
+      showHole(steady.push(null, dt));
       return;
     }
     const { midi: r, cents } = toNote(f);
@@ -157,8 +166,9 @@ export function startApp(): void {
     $('sub').textContent = fullName(r) + ' · ' + f.toFixed(0) + ' Hz · ' + (cents > 0 ? '+' : '') + cents + ' cents';
     $('hole').textContent = holeOf(r);
     $('needle').style.left = 50 + Math.max(-50, Math.min(50, cents)) + '%';
-    const tgt = onSequence() ? lesson.target() : mode === 'teo' ? theory.target() : null;
-    if (mode !== 'can' && !(onSequence() && lesson.busy) && !(mode === 'teo' && theory.busy)) highlightHarp(r, tgt);
+    // dt 0: nota de uma gravação, já confirmada
+    const held = steady.push(r, dt);
+    if (mode !== 'can') showHole(dt ? held : r);
     if (mode === 'can') onSingFrame(r, cents, dt);
   }
 

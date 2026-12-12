@@ -35,3 +35,25 @@ export class MedianSmoother {
     this.hist = [];
   }
 }
+
+/** Tempo mínimo para uma nota acender na gaita: ignora estalos e barulhos rápidos. */
+export const STEADY_MS = 120;
+
+/** Só troca a nota mostrada quando a nova se sustenta; o silêncio apaga na hora. */
+export class SteadyNote {
+  private candidate: number | null = null;
+  private held = 0;
+  private shown: number | null = null;
+
+  push(midi: number | null, dt: number): number | null {
+    if (midi === null) {
+      this.candidate = this.shown = null;
+      this.held = 0;
+      return null;
+    }
+    this.held = midi === this.candidate ? this.held + dt : 0;
+    this.candidate = midi;
+    if (this.held >= STEADY_MS) this.shown = midi;
+    return this.shown;
+  }
+}

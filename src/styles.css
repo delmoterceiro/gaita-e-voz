@@ -22,6 +22,9 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 .big{font-size:clamp(56px,16vw,96px);font-weight:800}
 .sub{color:var(--mut);margin-top:4px;min-height:1.5em}
 .hole{display:inline-block;margin-top:10px;font:800 26px Outfit,sans-serif;background:var(--ink);color:var(--bg);border-radius:10px;padding:2px 14px;min-width:70px}
+/* altura fixa de 3 linhas: a tela não pula quando o aviso muda */
+.lstat{display:flex;align-items:center;justify-content:center;min-height:4.65em;max-width:520px;margin:10px auto 0;padding:0 16px;font-weight:600}
+.lstat.hide{display:none}
 .meter{position:relative;height:34px;margin:18px auto 6px;max-width:520px;border-radius:17px;background:linear-gradient(90deg,var(--card) 0 35%,color-mix(in srgb,var(--ok) 28%,var(--card)) 35% 65%,var(--card) 65%);border:1px solid var(--line)}
 .needle{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;left:50%;border-radius:2px;background:var(--acc);transition:left .08s}
 .scale{display:flex;justify-content:space-between;max-width:520px;margin:0 auto;font-size:13px;color:var(--mut)}

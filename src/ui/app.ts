@@ -45,6 +45,7 @@ export function startApp(): void {
       b.setAttribute('aria-selected', String(b.dataset.m === m)),
     );
     MODES.forEach((k) => $('p-' + k).classList.toggle('hide', k !== m));
+    $('lstat').classList.toggle('hide', m !== 'lic');
     try {
       if (location.hash !== '#' + m) history.replaceState(null, '', '#' + m);
     } catch {

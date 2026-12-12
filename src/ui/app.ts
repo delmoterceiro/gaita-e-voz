@@ -6,6 +6,7 @@ import { analyzeFrames, framesToNotes, FMAX } from '../detection/analyze';
 import {
   LESSONS, LESSON_HOLD_MS, lessonFrame, lessonSilence, lessonTarget, matchLessonRecording, newLessonState,
 } from '../lessons/lessons';
+import { HintFilter, lessonHint } from '../lessons/feedback';
 import {
   VOICE, SING_HOLD_MS, matchSingingRecording, newSingState, singFrame, singTarget, type VoiceType,
 } from '../singing/singing';
@@ -19,11 +20,13 @@ import { buildHarp, highlightHarp } from './harp';
 type Mode = 'det' | 'lic' | 'can';
 const MODES: Mode[] = ['det', 'lic', 'can'];
 const LIVE_FMIN = 70;
+const LESSON_INTRO = 'Toque o furo destacado e segure até ele ficar verde.';
 
 export function startApp(): void {
   const progress = loadProgress();
   const mic = new Mic();
   const smoother = new MedianSmoother(5, 3);
+  const hints = new HintFilter();
 
   let mode: Mode = 'det';
   let tol = 30;
@@ -57,13 +60,21 @@ export function startApp(): void {
   $('lsel').innerHTML = LESSONS.map((l, i) => `<option value="${i}">${escapeHtml(l.t)}</option>`).join('');
   $<HTMLSelectElement>('lsel').onchange = (e) => {
     L = newLessonState(Number((e.target as HTMLSelectElement).value));
+    resetLessonStatus();
     renderLesson();
   };
   $('lreset').onclick = () => {
     L = newLessonState(L.i);
+    resetLessonStatus();
     $('r-lic').textContent = '';
     renderLesson();
   };
+
+  function resetLessonStatus(): void {
+    hints.reset();
+    $('lstat').textContent = LESSON_INTRO;
+    $('lbar').style.width = '0';
+  }
 
   function renderLesson(marks?: boolean[]): void {
     const les = LESSONS[L.i];
@@ -84,6 +95,7 @@ export function startApp(): void {
     if (!ev) return;
     $('lbar').style.width = (ev.type === 'hold' ? Math.min(100, (L.hold / LESSON_HOLD_MS) * 100) : 0) + '%';
     if (ev.type === 'hold') return;
+    hints.reset();
     if (ev.type === 'done') {
       const les = LESSONS[L.i];
       const old = recordLesson(progress, les.id, ev.seconds);
@@ -92,6 +104,13 @@ export function startApp(): void {
         `Pronto! ${ev.seconds.toFixed(1)} s.` + (old && ev.seconds < old ? ' Novo recorde!' : '') + ' Repita até fazer sem olhar a tela.';
     } else $('lstat').textContent = 'Boa! Agora o ' + ev.next + '.';
     renderLesson();
+  }
+
+  /** Explica na tela por que a nota não está sendo aceita. */
+  function updateLessonHint(b: Float32Array, f: number, dt: number): void {
+    if (mode !== 'lic' || L.done) return;
+    const hint = hints.push(lessonHint(b, mic.sampleRate, LESSONS[L.i].seq[L.step], f, tol), dt);
+    if (hint) $('lstat').textContent = hint;
   }
 
   // ----- canto -----
@@ -166,8 +185,12 @@ export function startApp(): void {
     raf = requestAnimationFrame(loop);
     const dt = last ? Math.min(ts - last, 100) : 16; // limita saltos ao voltar de segundo plano
     last = ts;
-    const f = performance.now() < mute ? 0 : yin(mic.read(), mic.sampleRate, LIVE_FMIN, FMAX);
-    show(smoother.push(f), dt);
+    const muted = performance.now() < mute;
+    const b = mic.read();
+    const f = smoother.push(muted ? 0 : yin(b, mic.sampleRate, LIVE_FMIN, FMAX));
+    show(f, dt);
+    if (muted) hints.reset();
+    else updateLessonHint(b, f, dt);
   }
 
   function stopMic(): void {

@@ -7,6 +7,10 @@ export interface Progress {
   best: Record<string, number>;
   /** Lições concluídas no total. */
   sessions?: number;
+  /** Acertos (0 a 3) por id de lição. */
+  hits: Record<string, number>;
+  /** Item do curso em que o aluno parou. */
+  last?: string;
 }
 
 export function loadProgress(storage: Storage | undefined = globalThis.localStorage): Progress {
@@ -16,7 +20,7 @@ export function loadProgress(storage: Storage | undefined = globalThis.localStor
   } catch {
     /* dados corrompidos: começa do zero */
   }
-  return { ...p, best: p.best || {} };
+  return { ...p, best: p.best || {}, hits: p.hits || {} };
 }
 
 export function saveProgress(p: Progress, storage: Storage | undefined = globalThis.localStorage): void {

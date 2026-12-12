@@ -19,18 +19,21 @@ export const LESSONS: Lesson[] = [
 export const LESSON_HOLD_MS = 350;
 
 export interface LessonState {
-  i: number;
+  seq: string[];
   step: number;
   hold: number;
   t0: number;
   done: boolean;
+  /** Próxima nota igual à anterior: é preciso soltar o ar antes de ela valer. */
+  needRelease: boolean;
 }
 
-export const newLessonState = (i = 0): LessonState => ({ i, step: 0, hold: 0, t0: 0, done: false });
+export const newSequence = (seq: string[]): LessonState => ({ seq, step: 0, hold: 0, t0: 0, done: false, needRelease: false });
+export const newLessonState = (i = 0): LessonState => newSequence(LESSONS[i].seq);
 
 /** Nota MIDI do furo atual, ou null se a lição acabou. */
 export function lessonTarget(s: LessonState): number | null {
-  return s.done ? null : HOLE_TO_MIDI[LESSONS[s.i].seq[s.step]];
+  return s.done ? null : HOLE_TO_MIDI[s.seq[s.step]];
 }
 
 export type LessonEvent =
@@ -40,11 +43,12 @@ export type LessonEvent =
 
 /** Atualiza o estado com uma leitura ao vivo. Muta `s`. */
 export function lessonFrame(
-  s: LessonState, midi: number, cents: number, dt: number, tol: number, now: number,
+  s: LessonState, midi: number, cents: number, dt: number, tol: number, now: number, dip = false,
 ): LessonEvent | null {
   if (s.done) return null;
-  const les = LESSONS[s.i];
-  const t = HOLE_TO_MIDI[les.seq[s.step]];
+  const t = HOLE_TO_MIDI[s.seq[s.step]];
+  if (dip) s.needRelease = false;
+  if (s.needRelease && midi === t) return { type: 'hold' };
   if (midi === t && Math.abs(cents) <= tol) {
     if (!s.t0) s.t0 = now;
     s.hold += dt;
@@ -52,16 +56,18 @@ export function lessonFrame(
   if (s.hold < LESSON_HOLD_MS) return { type: 'hold' };
   s.step++;
   s.hold = 0;
-  if (s.step >= les.seq.length) {
+  if (s.step >= s.seq.length) {
     s.done = true;
     return { type: 'done', seconds: (now - s.t0) / 1000 };
   }
-  return { type: 'step', next: les.seq[s.step] };
+  s.needRelease = HOLE_TO_MIDI[s.seq[s.step]] === t;
+  return { type: 'step', next: s.seq[s.step] };
 }
 
 /** Sem som: a barra de progresso esvazia. */
 export function lessonSilence(s: LessonState, dt: number): void {
   s.hold = Math.max(0, s.hold - dt * 2);
+  s.needRelease = false;
 }
 
 /** Confere uma gravação: quais furos da sequência aparecem, em ordem. */

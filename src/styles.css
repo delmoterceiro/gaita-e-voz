@@ -22,12 +22,36 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 .big{font-size:clamp(56px,16vw,96px);font-weight:800}
 .sub{color:var(--mut);margin-top:4px;min-height:1.5em}
 .hole{display:inline-block;margin-top:10px;font:800 26px Outfit,sans-serif;background:var(--ink);color:var(--bg);border-radius:10px;padding:2px 14px;min-width:70px}
-/* altura fixa de 3 linhas: a tela não pula quando o aviso muda */
-.lstat{display:flex;align-items:center;justify-content:center;min-height:4.65em;max-width:520px;margin:10px auto 0;padding:0 16px;font-weight:600}
+/* altura fixa de 4 linhas: a tela não pula quando o aviso muda */
+.lstat{display:flex;align-items:center;justify-content:center;min-height:6em;font-size:15px;line-height:1.5;max-width:520px;margin:10px auto 0;padding:0 16px;font-weight:600}
 .lstat.hide{display:none}
 .meter{position:relative;height:34px;margin:18px auto 6px;max-width:520px;border-radius:17px;background:linear-gradient(90deg,var(--card) 0 35%,color-mix(in srgb,var(--ok) 28%,var(--card)) 35% 65%,var(--card) 65%);border:1px solid var(--line)}
 .needle{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;left:50%;border-radius:2px;background:var(--acc);transition:left .08s}
 .scale{display:flex;justify-content:space-between;max-width:520px;margin:0 auto;font-size:13px;color:var(--mut)}
+
+.lact{display:flex;justify-content:center;align-items:center;gap:8px}
+.pulse{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2px solid var(--acc);font:800 20px Outfit,sans-serif}
+.pulse[data-beat="1"]{background:var(--acc);color:#fff;transform:scale(1.12)}
+.pulse[data-beat="3"]{background:var(--card)}
+.pulse.hide{display:none}
+
+/* Teoria e canção, no topo */
+.ltop{padding-top:16px}
+.ltop h2{font-size:22px;font-weight:800}
+.ltop p{margin:8px 0 0}
+.ltop .seq{margin:10px 0 0}
+.ltop .bar{height:6px;margin:8px 0}
+.ltop .ctl{margin:8px 0 0}
+.tab .chip{font-size:16px;min-width:34px;padding:4px 5px}
+.tabbar{display:inline-flex;gap:4px;padding-right:6px;border-right:2px solid var(--mut)}
+/* telas com teoria ou canção: compacta a área da nota para a gaita caber sem rolar */
+.ltop:not(.hide)~.stage{padding-top:8px}
+.ltop:not(.hide)~.stage .big{font-size:48px}
+.ltop:not(.hide)~.stage :is(.meter,.scale){display:none}
+.ltop:not(.hide)~.stage .lstat{min-height:4.5em}
+.ltop:not(.hide)~section .harp{margin-top:6px}
+.check{min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--acc)}
 
 /* Diagrama da gaita */
 .harp{margin:18px 0 6px;border-radius:14px;padding:10px 8px;background:linear-gradient(#eef1f4,#b8c0c9);box-shadow:inset 0 1px 0 #fff,0 2px 8px rgba(0,0,0,.18)}

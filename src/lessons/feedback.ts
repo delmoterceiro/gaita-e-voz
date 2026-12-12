@@ -34,27 +34,41 @@ export function jointHoles(b: ArrayLike<number>, sr: number, hole: string, f: nu
   return joint;
 }
 
-/** Motivo de a nota não valer para o furo-alvo, ou null se está certa ou sem som claro. */
-export function lessonHint(b: ArrayLike<number>, sr: number, hole: string, f: number, tol: number): string | null {
-  const target = HOLE_TO_MIDI[hole];
-  const note = f ? toNote(f) : null;
-  if (note && note.midi === target && Math.abs(note.cents) <= tol) return null;
+export type Diagnosis =
+  | { kind: 'joint'; holes: string[] }
+  | { kind: 'flat' | 'sharp'; cents: number }
+  | { kind: 'wrong'; midi: number };
 
-  const joint = jointHoles(b, sr, hole, f);
-  if (joint.length) {
-    const all = [hole, ...joint].sort((x, y) => Math.abs(Number(x)) - Math.abs(Number(y)));
+/** O que está impedindo a nota de valer, ou null se está certa ou sem som claro. */
+export function diagnose(b: ArrayLike<number>, sr: number, hole: string, f: number, tol: number): Diagnosis | null {
+  const note = f ? toNote(f) : null;
+  if (note && note.midi === HOLE_TO_MIDI[hole] && Math.abs(note.cents) <= tol) return null;
+  const holes = jointHoles(b, sr, hole, f);
+  if (holes.length) return { kind: 'joint', holes };
+  if (!note) return null;
+  if (note.midi === HOLE_TO_MIDI[hole]) return { kind: note.cents < 0 ? 'flat' : 'sharp', cents: Math.abs(note.cents) };
+  return { kind: 'wrong', midi: note.midi };
+}
+
+/** Aviso ao vivo para o furo-alvo. */
+export function hintText(hole: string, d: Diagnosis | null): string | null {
+  if (!d) return null;
+  if (d.kind === 'joint') {
+    const all = [hole, ...d.holes].sort((x, y) => Math.abs(Number(x)) - Math.abs(Number(y)));
     const list = all.slice(0, -1).join(', ') + ' e ' + all[all.length - 1];
     return `Parece que você pegou ${all.length === 2 ? 'dois' : 'três'} furos: ${list}. Faça um bico menor e mire só o ${hole}.`;
   }
-  if (!note) return null;
-  if (note.midi === target) {
-    const low = note.cents < 0;
-    return `Nota certa, mas ${Math.abs(note.cents)} cents ${low ? 'abaixo' : 'acima'}. ` +
+  if (d.kind !== 'wrong') {
+    const low = d.kind === 'flat';
+    return `Nota certa, mas ${d.cents} cents ${low ? 'abaixo' : 'acima'}. ` +
       (low ? 'Use menos força e relaxe a boca.' : 'Mantenha o ar leve e constante.');
   }
-  const played = holeOf(note.midi);
-  return `Saiu ${noteName(note.midi)}${played === '—' ? '' : ` (furo ${played})`}. O alvo é o ${hole} (${noteName(target)}).`;
+  const played = holeOf(d.midi);
+  return `Saiu ${noteName(d.midi)}${played === '—' ? '' : ` (furo ${played})`}. O alvo é o ${hole} (${noteName(HOLE_TO_MIDI[hole])}).`;
 }
+
+export const lessonHint = (b: ArrayLike<number>, sr: number, hole: string, f: number, tol: number): string | null =>
+  hintText(hole, diagnose(b, sr, hole, f, tol));
 
 /** Evita que a mensagem pisque: só libera um motivo que persiste. */
 export class HintFilter {

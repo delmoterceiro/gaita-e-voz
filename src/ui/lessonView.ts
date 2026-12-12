@@ -9,6 +9,7 @@ import { LESSON_HOLD_MS, lessonTarget, matchLessonRecording } from '../lessons/l
 import { recordLesson, saveProgress, type Progress } from '../storage';
 import { playTone } from '../audio/tone';
 import { SongPlayer } from '../audio/songPlayer';
+import { TimingJudge } from '../lessons/timing';
 import { LESSON_NOTES } from '../theory/chapters';
 import { noteChip } from './chips';
 import { $, escapeHtml, setLabel } from './dom';
@@ -25,6 +26,8 @@ const INTRO: Record<CourseItem['kind'], string> = {
   drill: 'Toque a sequência destacada.',
   song: 'Aprenda sem pressa: toque o furo destacado. A canção espera por você.',
 };
+const CUE_PLAY = 'Toque quando a nota chegar à linha.';
+const CUE_MIC = 'Ligue o microfone para conferir as notas.';
 const secs = (s: number): string => s.toFixed(1).replace('.', ',') + ' s';
 
 export interface LessonView {
@@ -44,7 +47,7 @@ export interface LessonView {
 }
 
 export function createLessonView(
-  progress: Progress, getTol: () => number, muteUntil: (t: number) => void, openTheory: (id: string) => void,
+  progress: Progress, getTol: () => number, muteUntil: (t: number) => void, openTheory: (id: string) => void, micLive: () => boolean,
 ): LessonView {
   const hints = new HintFilter();
   const player = new SongPlayer();
@@ -62,6 +65,9 @@ export function createLessonView(
   let rewind = false;
   let playingNote = -1;
   let melodyOn = false;
+  /** Confere as notas no "No tempo"; `beatsNow` é a posição da música. */
+  let judge: TimingJudge | null = null;
+  let beatsNow = 0;
   /** Passo atual da prática guiada e se ele já foi tocado. */
   let stepIdx = 0;
   let stepDone = false;
@@ -332,31 +338,65 @@ export function createLessonView(
     if (item.kind !== 'song') return;
     const bpm = Number($<HTMLSelectElement>('bpm').value);
     const click = !melody && $<HTMLInputElement>('click').checked;
-    run(item.song.bars, bpm, { melody, click, countIn: !melody }, melody ? 'Ouça a canção e acompanhe a letra…' : 'Toque quando a nota chegar à linha.');
+    player.stop(); // encerra a conferência anterior antes de criar a nova
+    window.scrollTo(0, 0); // volta da leitura do resultado para a pauta
+    judge = melody ? null : new TimingJudge(item.song.bars.flat(), bpm);
+    run(item.song.bars, bpm, { melody, click, countIn: !melody }, melody ? 'Ouça a canção e acompanhe a letra…' : CUE_PLAY, melody ? undefined : reportTiming);
+  }
+
+  /** Fim do "No tempo": a música inteira com o que foi acertado. */
+  function reportTiming(ended: boolean): string | void {
+    const j = judge;
+    judge = null;
+    if (!ended || !j || item.kind !== 'song') return;
+    j.settle(Infinity);
+    const { right, total } = j.score();
+    if (!total) return;
+    const all = right === total;
+    const chip = (n: SongNote, k: number): string => noteChip(n, j.marks[k] === null ? 'skip' : j.marks[k] ? 'ok' : 'miss');
+    $('r-lic').innerHTML =
+      `<b>No tempo: acertou ${right} de ${total}.</b>` +
+      `<div class="seq timed">${item.song.bars.flat().map(chip).join('')}</div>` +
+      (all ? '' : '✗ = tocou outra nota, entrou fora do tempo ou não tocou.');
+    // no celular o resultado fica abaixo da gaita, fora da tela
+    setTimeout(() => $('r-lic').scrollIntoView({ block: 'center' }));
+    return `Você acertou ${right} de ${total}. ${all ? 'Parabéns!' : 'Veja abaixo onde treinar mais.'}`;
   }
 
   function run(
     bars: SongNote[][], bpm: number, opt: { melody: boolean; click: boolean; countIn: boolean }, cue: string,
-    onEnd?: (ended: boolean) => void,
+    /** Pode devolver a mensagem final. */
+    onEnd?: (ended: boolean) => string | void,
   ): void {
     player.stop();
     stopCountdown();
     coach.restart();
     melodyOn = opt.melody;
     playingNote = -1;
+    $('r-lic').textContent = '';
     const notes = bars.flat();
     let waiting: number | null = null;
+    /** Faltou o microfone: avisa, e tira o aviso quando ele for ligado. */
+    const noMic = (): boolean => !!judge && !micLive();
+    let warned = false;
     if (!opt.countIn) say(cue, true);
     $('pulse').classList.remove('hide');
     staff.set(bars);
+    staff.mark();
     player.play({ bars }, bpm, opt, (p, beats) => {
       staff.scroll(beats);
+      beatsNow = beats;
+      for (const i of judge?.settle(beats) ?? []) {
+        const ok = judge!.marks[i];
+        if (ok !== null) staff.mark(i, ok);
+      }
       $('pulse').classList.toggle('wait', p.counting);
-      if (p.counting && waiting !== p.beat) say(`Espere… ${(waiting = p.beat)}`, true);
+      if (p.counting && waiting !== p.beat) say(`Espere… ${(waiting = p.beat)}${noMic() ? '. ' + CUE_MIC : ''}`, true);
       if (!p.counting && waiting) {
         waiting = null;
-        say(cue, true);
+        say((warned = noMic()) ? CUE_MIC : cue, true);
       }
+      if (!p.counting && warned !== noMic()) say((warned = noMic()) ? CUE_MIC : cue, true);
       $('pulse').textContent = String(p.beat);
       $('pulse').dataset.beat = String(p.beat);
       const n = p.counting ? -1 : p.note;
@@ -366,11 +406,11 @@ export function createLessonView(
       const hole = notes[Math.max(0, n)].hole;
       if (active) highlightHarp(null, hole ? HOLE_TO_MIDI[hole] : null);
     }, (ended) => {
-      onEnd?.(ended);
+      const result = onEnd?.(ended);
       $('pulse').classList.add('hide');
       playingNote = -1;
       muteUntil(performance.now() + 400);
-      say(intro());
+      say(result || intro(), !!result);
       render();
     });
     render();
@@ -406,6 +446,11 @@ export function createLessonView(
       render();
     },
     tick(b, sr, f, midi, cents, dt, dip) {
+      if (player.playing) {
+        judge?.hear(beatsNow, f ? midi : null, cents, getTol());
+        staff.heard(null, false);
+        return coach.resetSilence();
+      }
       if (coach.state.done || countdown || !coach.state.seq.length) return staff.heard(null, false);
       staff.heard(f ? midi : null, midi === target());
       const hole = coach.state.seq[coach.state.step];

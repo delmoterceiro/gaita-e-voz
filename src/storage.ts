@@ -16,6 +16,14 @@ export interface Progress {
   /** Último capítulo de teoria aberto. */
   theory?: string;
   at: Record<string, string>;
+  /** Já passou pelos primeiros passos. */
+  guide?: boolean;
+}
+
+/** Só quem nunca usou o app vê o tutorial sozinho; chamar antes de gravar qualquer coisa. */
+export function needsGuide(p: Progress): boolean {
+  p.guide ??= !!p.last || Object.keys(p.best).length > 0;
+  return !p.guide;
 }
 
 export function loadProgress(storage: Storage | undefined = globalThis.localStorage): Progress {

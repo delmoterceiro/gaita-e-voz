@@ -51,6 +51,13 @@ nav button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
 .n.past{--c:var(--ok)}
 .n.rest text{fill:var(--mut);font:600 13px Inter,sans-serif}
 .playing .n.past{--c:var(--staff)}
+.playing .n.past.hit{--c:var(--ok)}
+.playing .n.past.bad{--c:var(--bg)}
+.playing .n.past.bad circle:not(.ring){stroke:var(--ink);stroke-width:2;stroke-dasharray:4 3}
+.playing .n.past.bad text{fill:var(--ink)}
+.n .mk{display:none;font-size:17px;paint-order:stroke;stroke:var(--bg);stroke-width:4}
+.playing .n.past .mk{display:block}
+.n.hit .mk{fill:var(--ok)}
 .playing .n.cur .ring{stroke:none}
 .now{stroke:var(--ink);stroke-width:2;display:none}
 .playing .now{display:block}
@@ -122,6 +129,11 @@ body:not([data-mode=det]):not([data-mode=can]) .stage{display:none}
 .chip.cur{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--ink)}
 .chip.ok{--c:var(--ok);background:var(--ok);color:#fff}
 .chip.miss{background:var(--card);color:var(--warn);border-color:var(--warn)}
+.timed .chip{position:relative}
+.timed .miss{background:none;color:var(--ink);border:2px dashed var(--ink)}
+.timed .skip{--c:var(--mut)}
+.timed .ok::after,.timed .miss::after{content:'✓';font:800 15px Outfit,sans-serif}
+.timed .miss::after{content:'✗'}
 .note small{font:600 12px Inter,sans-serif}
 .note i{font:600 12px Inter,sans-serif;white-space:nowrap}
 .tabbar{display:inline-flex;gap:5px;padding-right:6px;border-right:2px solid var(--staff)}
@@ -149,7 +161,8 @@ dialog h2{font-size:22px;font-weight:800;margin-bottom:14px}
 dialog .tip{margin:6px 0 18px}
 .field{display:flex;flex-direction:column;gap:6px;font-weight:600}
 .file{position:relative;overflow:hidden;display:flex}
-.file button,#cfgclose{width:100%}
+.file button,#cfgclose,#cfgguide{width:100%}
+#cfgguide{margin-bottom:8px}
 .file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
 
 /* Tablet e computador */
@@ -174,4 +187,58 @@ nav{flex:1}
 .say{padding-top:4px!important}
 .inst{font-size:36px}
 .harp{margin-top:6px}
+}
+
+/* Primeiros passos */
+#guide{padding:12px 20px 20px;width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0;background:var(--bg)}
+#guide[open]{display:flex;flex-direction:column}
+.gtop{display:flex;align-items:center;justify-content:space-between;color:var(--mut);font-size:15px;padding-top:env(safe-area-inset-top)}
+#g-skip{border:0;background:none;margin-right:-14px;color:var(--ink);font-weight:600}
+#guide h2{font-size:30px;margin:6px 0 12px;outline:0}
+#g-body{flex:1;overflow-y:auto}
+#g-body p{margin:12px 0;font-size:17px}
+#g-body .tip{font-size:14px}
+#g-body .gwarn{font-size:15px;color:var(--warn)}
+.gnav{display:flex;gap:10px;padding-top:12px;padding-bottom:env(safe-area-inset-bottom)}
+.gnav button{flex:1;min-height:52px}
+.gnav #g-next{flex:2}
+.off{visibility:hidden}
+.gart{display:block;width:100%;max-width:560px}
+.gart .body{fill:#c6d3e0}
+.gart .h{fill:var(--ink)}
+.gart .h.both{stroke:#fff;stroke-width:3}
+.hn,.gt,.gn text{font:800 16px Outfit,sans-serif;fill:#fff;text-anchor:middle}
+.gt{fill:var(--mut);font-size:15px}
+.gt.start{text-anchor:start}
+.gt.end{text-anchor:end}
+.gt.good{fill:var(--ok)}
+.gt.bad{fill:var(--warn)}
+.gt.blow,.glist .blow{fill:var(--blow);color:var(--blow)}
+.gt.draw,.glist .draw{fill:var(--draw);color:var(--draw)}
+.lips{fill:none;stroke-width:5}
+.lips.good{stroke:var(--ok)}
+.lips.bad{stroke:var(--warn);stroke-dasharray:7 5}
+.thin,.arrow{fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.arrow{stroke-width:5}
+.arrow.blow{stroke:var(--blow)}
+.arrow.draw{stroke:var(--draw)}
+.glist,.gread{list-style:none;margin:12px 0;padding:0;font-size:17px}
+.glist li{padding:4px 0}
+.glist li>b:first-child{font:800 22px Outfit,sans-serif;margin-right:6px}
+.gread li{display:flex;align-items:center;gap:14px;padding:4px 0}
+.gread svg{flex:none;width:48px;height:48px}
+.gn.blow circle,.gread .len{fill:var(--blow)}
+.gread .len{opacity:.35}
+.gn.draw circle{fill:var(--draw)}
+.gn.done circle{fill:var(--ok)}
+.gn.other circle{fill:#fff;stroke:var(--heard);stroke-width:4}
+.gn.other text{fill:var(--heard)}
+.gring{fill:none;stroke:var(--ink);stroke-width:3}
+.gtry{display:flex;gap:16px;justify-content:center;margin:20px 0}
+.gtry .chip.note{width:96px;padding:12px 0;font-size:36px}
+.gtry small{font-size:15px}
+#g-body .gmsg{min-height:3em;text-align:center;font-weight:600}
+#g-mic{margin:0 auto;min-height:52px}
+@media (min-width:700px){
+#guide{width:min(620px,92vw);height:min(680px,94dvh);border-radius:16px;margin:auto;padding:16px 28px 24px}
 }

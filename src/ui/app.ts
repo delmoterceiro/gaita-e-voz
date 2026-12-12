@@ -7,13 +7,14 @@ import {
   VOICE, SING_HOLD_MS, matchSingingRecording, newSingState, singFrame, singTarget, type VoiceType,
 } from '../singing/singing';
 import { DipDetector, rms } from '../detection/dip';
-import { loadProgress } from '../storage';
+import { loadProgress, needsGuide, saveProgress } from '../storage';
 import { getAudioContext } from '../audio/context';
 import { Mic, MIC_MESSAGES, type MicError } from '../audio/mic';
 import { playTone } from '../audio/tone';
 import { $, setLabel } from './dom';
 import { createLessonView } from './lessonView';
 import { createTheoryView } from './theoryView';
+import { createGuide } from './guide';
 import { buildHarp, highlightHarp } from './harp';
 import { createStaff } from './staff';
 
@@ -26,6 +27,7 @@ const LIVE_FMIN = 70;
 
 export function startApp(): void {
   const progress = loadProgress();
+  const firstUse = needsGuide(progress);
   const mic = new Mic();
   const smoother = new MedianSmoother(5, 3);
   const dips = new DipDetector();
@@ -46,8 +48,26 @@ export function startApp(): void {
   const lesson = createLessonView(progress, () => tol, (t) => (mute = t), (id) => {
     setMode('teo');
     theory.openFrom(id, () => setMode('lic'));
-  });
+  }, () => mic.live);
   const theory = createTheoryView(progress, () => tol, (t) => (mute = t));
+
+  // ----- primeiros passos -----
+  const guide = createGuide({
+    getTol: () => tol,
+    muteUntil: (t) => (mute = t),
+    startMic: () => void startMic(),
+    onClose(start) {
+      progress.guide = true;
+      saveProgress(progress);
+      setMode(start ? 'lic' : mode);
+    },
+  });
+  function openGuide(first: boolean): void {
+    // nada toca nem é conferido atrás do tutorial
+    lesson.show(null);
+    theory.show(false);
+    guide.open(first);
+  }
 
   // ----- abas -----
   function setMode(m: Mode): void {
@@ -69,6 +89,10 @@ export function startApp(): void {
   document.querySelectorAll<HTMLButtonElement>('nav button').forEach((b) => (b.onclick = () => setMode(b.dataset.m as Mode)));
   const cfg = $<HTMLDialogElement>('cfg');
   $('gear').onclick = () => cfg.showModal();
+  $('cfgguide').onclick = () => {
+    cfg.close();
+    openGuide(false);
+  };
   $('cfgclose').onclick = () => cfg.close();
   cfg.onclick = (e) => e.target === cfg && cfg.close(); // toque fora fecha
   $<HTMLSelectElement>('tol').onchange = (e) => (tol = Number((e.target as HTMLSelectElement).value));
@@ -150,9 +174,13 @@ export function startApp(): void {
     const level = rms(b);
     const dip = dips.push(level);
     const n = f ? toNote(f) : { midi: 0, cents: 0 };
+    if (guide.isOpen) {
+      if (!muted) guide.tick(b, mic.sampleRate, f, n.midi, n.cents, dt, dip);
+      return;
+    }
     if (mode === 'teo' && !muted) theory.tick(b, mic.sampleRate, f, n.midi, n.cents, dt, dip, level);
     if (!onSequence()) return;
-    if (muted || lesson.busy) return lesson.muted();
+    if (muted) return lesson.muted();
     lesson.tick(b, mic.sampleRate, f, n.midi, n.cents, dt, dip);
   }
 
@@ -164,15 +192,20 @@ export function startApp(): void {
     $('mic').setAttribute('aria-label', 'Ligar microfone');
     setLabel('mic', 'Ligar');
     show(0, 0);
+    guide.mic(false);
     lesson.micOff();
   }
   mic.onEnded = () => {
     stopMic();
-    msg('O microfone foi interrompido pelo sistema. Toque em "Ligar microfone" para continuar.', true);
+    const t = 'O microfone foi interrompido pelo sistema. Ligue de novo para continuar.';
+    msg(t, true);
+    guide.mic(false, t);
   };
 
-  $('mic').onclick = async () => {
-    if (mic.live) return stopMic();
+  $('mic').onclick = () => (mic.live ? stopMic() : void startMic());
+
+  async function startMic(): Promise<void> {
+    if (mic.live) return;
     try {
       await mic.start();
       last = 0;
@@ -182,10 +215,13 @@ export function startApp(): void {
       setLabel('mic', 'Desligar');
       msg('');
       raf = requestAnimationFrame(loop);
+      guide.mic(true);
     } catch (e) {
-      msg(MIC_MESSAGES[((e as { kind?: MicError }).kind) ?? 'other'], true);
+      const t = MIC_MESSAGES[((e as { kind?: MicError }).kind) ?? 'other'];
+      msg(t, true);
+      guide.mic(false, t);
     }
-  };
+  }
 
   function msg(t: string, err = false): void {
     $('msg').textContent = t;
@@ -238,4 +274,5 @@ export function startApp(): void {
   show(0, 0);
   const h = location.hash.slice(1) as Mode;
   setMode(MODES.includes(h) ? h : 'det');
+  if (firstUse) openGuide(true);
 }

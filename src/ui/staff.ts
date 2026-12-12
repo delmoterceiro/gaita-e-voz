@@ -20,6 +20,8 @@ export interface Staff {
   at(step: number, playing: boolean): void;
   /** Acompanha a música: batidas desde o início (negativo = contagem). */
   scroll(beats: number): void;
+  /** Resultado da nota que passou ("No tempo"); sem argumentos, limpa tudo. */
+  mark(i?: number, ok?: boolean): void;
   /** Som ouvido pelo microfone; null = silêncio. */
   heard(midi: number | null, right: boolean): void;
 }
@@ -90,7 +92,8 @@ export function createStaff(el: HTMLElement, { half = 11, top = 12, low = 0 } = 
       `<circle class="ring" cx="${n.x}" cy="${v}" r="20"/><circle cx="${n.x}" cy="${v}" r="15"/>` +
       `<text x="${n.x}" y="${v + 5}">${n.hole}</text>` +
       `<rect class="lab" x="${n.x - lw / 2}" y="${v + 21}" width="${lw}" height="19" rx="4"/>` +
-      `<text class="syl" x="${n.x}" y="${v + 35}">${word}</text></g>`
+      `<text class="syl" x="${n.x}" y="${v + 35}">${word}</text>` +
+      `<text class="mk" x="${n.x + 15}" y="${v - 8}"></text></g>`
     );
   }
 
@@ -114,6 +117,14 @@ export function createStaff(el: HTMLElement, { half = 11, top = 12, low = 0 } = 
     },
     scroll(beats) {
       move(xAt(notes, beats), false);
+    },
+    mark(i, ok) {
+      track.querySelectorAll<SVGGElement>(i === undefined ? '.n' : `.n[data-i="${i}"]`).forEach((g) => {
+        g.classList.toggle('hit', ok === true);
+        g.classList.toggle('bad', ok === false);
+        const mk = g.querySelector('.mk');
+        if (mk) mk.textContent = ok === undefined ? '' : ok ? '✓' : '✗';
+      });
     },
     heard(midi, right) {
       ear.classList.toggle('on', midi !== null && !right);

@@ -138,7 +138,7 @@ describe('Treino de passagem', () => {
 
 describe('Curso, teoria e canções', () => {
   it('segue a ordem combinada', () => {
-    expect(COURSE.map((c) => c.id).join(' ')).toBe('l1 t1 l2 t2 l3 t3 s1 s2 l4 t4 s3');
+    expect(COURSE.map((c) => c.id).join(' ')).toBe('l1 t1 tr l2 t2 l3 t3 tm s1 s2 l4 t4 s3 s4');
   });
 
   it('canções só usam furos já vistos nas lições e têm compassos de 4 batidas', () => {
@@ -148,6 +148,18 @@ describe('Curso, teoria e canções', () => {
       c.seq.forEach((h) => expect(known.has(h), `${c.label}: ${h}`).toBe(true));
     });
     for (const s of SONGS) for (const b of s.bars) expect(b.reduce((a, n) => a + n.beats, 0)).toBe(4);
+  });
+
+  it('cada nota das canções tem uma sílaba', () => {
+    for (const s of SONGS) for (const n of s.bars.flat()) expect(n.syllable, `${s.title} ${n.hole}`).toBeTruthy();
+  });
+
+  it('prática do metrônomo: ouvir sem espera; tocar depois da contagem', () => {
+    const steps = THEORY.find((t) => t.id === 'tm')!.practice!;
+    expect(steps.map((p) => p.countIn)).toEqual([false, true, true]);
+    for (const p of steps) for (const b of p.bars) expect(b.reduce((a, n) => a + n.beats, 0)).toBe(4);
+    expect(steps[0].bars.flat().every((n) => !n.hole)).toBe(true);
+    expect(positionAt(steps[0], 0, 0)).toEqual({ beat: 1, counting: false, note: 0 });
   });
 
   it('teoria tem no máximo 4 frases curtas', () => {

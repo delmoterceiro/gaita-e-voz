@@ -7,39 +7,40 @@ import { BEATS_PER_BAR, COUNT_IN, positionAt, type Song, type SongPosition } fro
 export class SongPlayer {
   private raf = 0;
   private nodes: OscillatorNode[] = [];
-  private onEnd: (() => void) | null = null;
+  private onEnd: ((ended: boolean) => void) | null = null;
 
   get playing(): boolean {
     return !!this.onEnd;
   }
 
-  play(song: Song, bpm: number, opt: { melody: boolean; click: boolean }, onPos: (p: SongPosition) => void, onEnd: () => void): void {
+  play(song: Pick<Song, 'bars'>, bpm: number, opt: { melody: boolean; click: boolean; countIn: boolean }, onPos: (p: SongPosition) => void, onEnd: (ended: boolean) => void): void {
     this.stop();
     this.onEnd = onEnd;
     const ac = getAudioContext();
     const spb = 60 / bpm;
     const t0 = ac.currentTime + 0.15;
     const notes = song.bars.flat();
-    const countIn = opt.melody ? 0 : COUNT_IN; // para ouvir, não precisa de contagem
+    const countIn = opt.countIn ? COUNT_IN : 0;
     const total = countIn + notes.reduce((a, n) => a + n.beats, 0);
     if (opt.melody) {
       let at = countIn;
       for (const n of notes) {
-        this.note(ac, 'triangle', midiToFreq(HOLE_TO_MIDI[n.hole]), t0 + at * spb, n.beats * spb * 0.88, 0.3);
+        if (n.hole) this.note(ac, 'triangle', midiToFreq(HOLE_TO_MIDI[n.hole]), t0 + at * spb, n.beats * spb * 0.88, 0.3);
         at += n.beats;
       }
     }
     if (opt.click) for (let b = 0; b < total; b++) this.note(ac, 'square', b % BEATS_PER_BAR ? 900 : 1300, t0 + b * spb, 0.05, 0.08);
     const tick = (): void => {
       const p = positionAt(song, Math.max(0, (ac.currentTime - t0) / spb), countIn);
-      if (!p) return this.stop();
+      if (!p) return this.stop(true);
       onPos(p);
       this.raf = requestAnimationFrame(tick);
     };
     tick();
   }
 
-  stop(): void {
+  /** `ended`: tocou até o fim (false = interrompido). */
+  stop(ended = false): void {
     cancelAnimationFrame(this.raf);
     for (const o of this.nodes) {
       try {
@@ -52,7 +53,7 @@ export class SongPlayer {
     this.nodes = [];
     const end = this.onEnd;
     this.onEnd = null;
-    end?.();
+    end?.(ended);
   }
 
   private note(ac: AudioContext, type: OscillatorType, freq: number, at: number, dur: number, vol: number): void {

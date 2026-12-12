@@ -13,7 +13,8 @@ export class SongPlayer {
     return !!this.onEnd;
   }
 
-  play(song: Pick<Song, 'bars'>, bpm: number, opt: { melody: boolean; click: boolean; countIn: boolean }, onPos: (p: SongPosition) => void, onEnd: (ended: boolean) => void): void {
+  /** `onPos` recebe também as batidas desde a primeira nota (negativo durante a contagem). */
+  play(song: Pick<Song, 'bars'>, bpm: number, opt: { melody: boolean; click: boolean; countIn: boolean }, onPos: (p: SongPosition, beats: number) => void, onEnd: (ended: boolean) => void): void {
     this.stop();
     this.onEnd = onEnd;
     const ac = getAudioContext();
@@ -31,9 +32,10 @@ export class SongPlayer {
     }
     if (opt.click) for (let b = 0; b < total; b++) this.note(ac, 'square', b % BEATS_PER_BAR ? 900 : 1300, t0 + b * spb, 0.05, 0.08);
     const tick = (): void => {
-      const p = positionAt(song, Math.max(0, (ac.currentTime - t0) / spb), countIn);
+      const beats = Math.max(0, (ac.currentTime - t0) / spb);
+      const p = positionAt(song, beats, countIn);
       if (!p) return this.stop(true);
-      onPos(p);
+      onPos(p, beats - countIn);
       this.raf = requestAnimationFrame(tick);
     };
     tick();

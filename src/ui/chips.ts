@@ -10,5 +10,5 @@ const chipBeats = (b: number): number => (b === 0.5 ? 0.7 : b === 1.5 ? 1.3 : b)
 export function noteChip(n: SongNote, cls: string): string {
   const name = n.hole ? noteName(HOLE_TO_MIDI[n.hole]) : '';
   const word = n.syllable ? `<i>${escapeHtml(n.syllable)}</i>` : '';
-  return `<span class="chip note ${cls}" style="--b:${chipBeats(n.beats)}"><b>${n.hole || '·'}</b>${name ? `<small>${name}</small>` : ''}${word}</span>`;
+  return `<span class="chip note ${!n.hole ? '' : n.hole.startsWith('-') ? 'draw' : 'blow'} ${cls}" style="--b:${chipBeats(n.beats)}"><b>${n.hole || '·'}</b>${name ? `<small>${name}</small>` : ''}${word}</span>`;
 }

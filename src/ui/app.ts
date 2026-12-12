@@ -11,10 +11,11 @@ import { loadProgress } from '../storage';
 import { getAudioContext } from '../audio/context';
 import { Mic, MIC_MESSAGES, type MicError } from '../audio/mic';
 import { playTone } from '../audio/tone';
-import { $ } from './dom';
+import { $, setLabel } from './dom';
 import { createLessonView } from './lessonView';
 import { createTheoryView } from './theoryView';
 import { buildHarp, highlightHarp } from './harp';
+import { createStaff } from './staff';
 
 type Mode = 'det' | 'lic' | 'mus' | 'teo' | 'can';
 /** A aba Canto está guardada: mude para true para mostrá-la de novo. */
@@ -37,6 +38,8 @@ export function startApp(): void {
   let C = newSingState('grave');
 
   buildHarp();
+  // detector: a gaita inteira, do 1 ao 10, precisa caber na pauta
+  const detStaff = createStaff($('dstaff'), { half: 7, top: 19, low: -2 });
   $('t-can').classList.toggle('hide', !SHOW_SINGING);
   /** Lições e Músicas usam a mesma tela de sequência. */
   const onSequence = (): boolean => mode === 'lic' || mode === 'mus';
@@ -64,6 +67,10 @@ export function startApp(): void {
     renderSing();
   }
   document.querySelectorAll<HTMLButtonElement>('nav button').forEach((b) => (b.onclick = () => setMode(b.dataset.m as Mode)));
+  const cfg = $<HTMLDialogElement>('cfg');
+  $('gear').onclick = () => cfg.showModal();
+  $('cfgclose').onclick = () => cfg.close();
+  cfg.onclick = (e) => e.target === cfg && cfg.close(); // toque fora fecha
   $<HTMLSelectElement>('tol').onchange = (e) => (tol = Number((e.target as HTMLSelectElement).value));
 
   // ----- canto -----
@@ -110,15 +117,19 @@ export function startApp(): void {
   // ----- exibição -----
   function show(f: number, dt: number): void {
     if (!f) {
-      $('note').textContent = '—';
-      $('sub').textContent = mic.live ? 'Ouvindo…' : '';
-      $('hole').textContent = 'furo';
+      $('note').textContent = mic.live ? 'Toque uma nota' : 'Ligue o microfone';
+      $('note').classList.add('idle');
+      $('sub').textContent = mic.live ? 'Ouvindo…' : 'O botão fica aqui embaixo';
+      $('hole').textContent = '';
+      detStaff.heard(null, false);
       $('needle').style.left = '50%';
       if (mode === 'det') highlightHarp(null, null);
       return;
     }
     const { midi: r, cents } = toNote(f);
     $('note').textContent = noteName(r);
+    $('note').classList.remove('idle');
+    if (mode === 'det') detStaff.heard(r, false);
     $('sub').textContent = fullName(r) + ' · ' + f.toFixed(0) + ' Hz · ' + (cents > 0 ? '+' : '') + cents + ' cents';
     $('hole').textContent = holeOf(r);
     $('needle').style.left = 50 + Math.max(-50, Math.min(50, cents)) + '%';
@@ -149,7 +160,9 @@ export function startApp(): void {
     cancelAnimationFrame(raf);
     mic.stop();
     smoother.reset();
-    $('mic').textContent = 'Ligar microfone';
+    $('mic').classList.remove('live');
+    $('mic').setAttribute('aria-label', 'Ligar microfone');
+    setLabel('mic', 'Ligar');
     show(0, 0);
     lesson.micOff();
   }
@@ -164,7 +177,9 @@ export function startApp(): void {
       await mic.start();
       last = 0;
       smoother.reset();
-      $('mic').textContent = 'Desligar microfone';
+      $('mic').classList.add('live');
+      $('mic').setAttribute('aria-label', 'Desligar microfone');
+      setLabel('mic', 'Desligar');
       msg('');
       raf = requestAnimationFrame(loop);
     } catch (e) {
@@ -183,6 +198,7 @@ export function startApp(): void {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    cfg.close();
     try {
       msg('Analisando o áudio…');
       const ac = getAudioContext();
@@ -219,6 +235,7 @@ export function startApp(): void {
     }
   };
 
+  show(0, 0);
   const h = location.hash.slice(1) as Mode;
   setMode(MODES.includes(h) ? h : 'det');
 }

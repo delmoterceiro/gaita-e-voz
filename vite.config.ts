@@ -21,8 +21,8 @@ export default defineConfig({
         scope: '.',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#b3121b',
-        background_color: '#b3121b',
+        theme_color: '#e4eef7',
+        background_color: '#e4eef7',
         categories: ['music', 'education'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -23,6 +23,7 @@
       <button role="tab" id="t-det" data-m="det" aria-selected="true">Detector</button>
       <button role="tab" id="t-lic" data-m="lic" aria-selected="false">Lições</button>
       <button role="tab" id="t-mus" data-m="mus" aria-selected="false">Músicas</button>
+      <button role="tab" id="t-teo" data-m="teo" aria-selected="false">Teoria</button>
       <button role="tab" id="t-can" data-m="can" aria-selected="false">Canto</button>
     </nav>
   </div>
@@ -35,6 +36,16 @@
   <div class="seq tab" id="tp-seq"></div>
   <div class="bar"><i id="tp-bar"></i></div>
   <div class="ctl"><button id="tp-listen">Ouvir o exemplo</button><button class="hide" id="tp-learn">2 · Aprender</button><button class="hide" id="tempo">3 · No tempo</button><button class="main hide" id="tp-step">Próximo passo</button><button id="tp-skip">Pular</button></div>
+</section>
+
+<section class="wrap teo hide" id="teo">
+  <select id="teo-sel" aria-label="Capítulo de teoria"></select>
+  <p id="teo-text"></p>
+  <div class="ctl" id="teo-ex"></div>
+  <h3 id="teo-kind"></h3>
+  <div class="seq tab" id="teo-seq"></div>
+  <p class="teomsg" id="teo-msg" aria-live="polite"></p>
+  <div class="ctl"><button class="main hide" id="teo-go">Começar</button><button id="teo-prev">Anterior</button><button id="teo-next">Próximo</button><button class="hide" id="teo-back">Voltar à lição</button></div>
 </section>
 
 <section class="stage wrap" aria-live="polite">
@@ -78,6 +89,7 @@
   <section class="panel hide" id="p-lic">
     <h2 id="l-title">Lição</h2>
     <label><span id="lselname">Lição</span> <select id="lsel"></select></label>
+    <div class="lnote hide" id="lnote"><p id="lskill"></p><button id="ltheory">Ver teoria</button></div>
     <div id="lessonbox">
     <div class="seq" id="lseq"></div>
     <div class="bar"><i id="lbar"></i></div>

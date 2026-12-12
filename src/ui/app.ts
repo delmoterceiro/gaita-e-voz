@@ -13,13 +13,14 @@ import { Mic, MIC_MESSAGES, type MicError } from '../audio/mic';
 import { playTone } from '../audio/tone';
 import { $ } from './dom';
 import { createLessonView } from './lessonView';
+import { createTheoryView } from './theoryView';
 import { buildHarp, highlightHarp } from './harp';
 
-type Mode = 'det' | 'lic' | 'mus' | 'can';
+type Mode = 'det' | 'lic' | 'mus' | 'teo' | 'can';
 /** A aba Canto está guardada: mude para true para mostrá-la de novo. */
 const SHOW_SINGING = false;
-const MODES: Mode[] = ['det', 'lic', 'mus', ...(SHOW_SINGING ? (['can'] as const) : [])];
-const PANEL: Record<Mode, string> = { det: 'p-det', lic: 'p-lic', mus: 'p-lic', can: 'p-can' };
+const MODES: Mode[] = ['det', 'lic', 'mus', 'teo', ...(SHOW_SINGING ? (['can'] as const) : [])];
+const PANEL: Record<Mode, string> = { det: 'p-det', lic: 'p-lic', mus: 'p-lic', teo: 'teo', can: 'p-can' };
 const LIVE_FMIN = 70;
 
 export function startApp(): void {
@@ -39,7 +40,11 @@ export function startApp(): void {
   $('t-can').classList.toggle('hide', !SHOW_SINGING);
   /** Lições e Músicas usam a mesma tela de sequência. */
   const onSequence = (): boolean => mode === 'lic' || mode === 'mus';
-  const lesson = createLessonView(progress, () => tol, (t) => (mute = t));
+  const lesson = createLessonView(progress, () => tol, (t) => (mute = t), (id) => {
+    setMode('teo');
+    theory.openFrom(id, () => setMode('lic'));
+  });
+  const theory = createTheoryView(progress, () => tol, (t) => (mute = t));
 
   // ----- abas -----
   function setMode(m: Mode): void {
@@ -53,6 +58,8 @@ export function startApp(): void {
     } catch {
       /* ignora */
     }
+    document.body.dataset.mode = m;
+    theory.show(m === 'teo');
     lesson.show(m === 'lic' || m === 'mus' ? m : null);
     renderSing();
   }
@@ -115,8 +122,8 @@ export function startApp(): void {
     $('sub').textContent = fullName(r) + ' · ' + f.toFixed(0) + ' Hz · ' + (cents > 0 ? '+' : '') + cents + ' cents';
     $('hole').textContent = holeOf(r);
     $('needle').style.left = 50 + Math.max(-50, Math.min(50, cents)) + '%';
-    const tgt = onSequence() ? lesson.target() : null;
-    if (mode !== 'can' && !(onSequence() && lesson.busy)) highlightHarp(r, tgt);
+    const tgt = onSequence() ? lesson.target() : mode === 'teo' ? theory.target() : null;
+    if (mode !== 'can' && !(onSequence() && lesson.busy) && !(mode === 'teo' && theory.busy)) highlightHarp(r, tgt);
     if (mode === 'can') onSingFrame(r, cents, dt);
   }
 
@@ -125,14 +132,16 @@ export function startApp(): void {
     raf = requestAnimationFrame(loop);
     const dt = last ? Math.min(ts - last, 100) : 16; // limita saltos ao voltar de segundo plano
     last = ts;
-    const muted = performance.now() < mute || (onSequence() && lesson.hearing);
+    const muted = performance.now() < mute || (onSequence() && lesson.hearing) || (mode === 'teo' && theory.busy);
     const b = mic.read();
     const f = smoother.push(muted ? 0 : yin(b, mic.sampleRate, LIVE_FMIN, FMAX));
     show(f, dt);
-    const dip = dips.push(rms(b));
+    const level = rms(b);
+    const dip = dips.push(level);
+    const n = f ? toNote(f) : { midi: 0, cents: 0 };
+    if (mode === 'teo' && !muted) theory.tick(b, mic.sampleRate, f, n.midi, n.cents, dt, dip, level);
     if (!onSequence()) return;
     if (muted || lesson.busy) return lesson.muted();
-    const n = f ? toNote(f) : { midi: 0, cents: 0 };
     lesson.tick(b, mic.sampleRate, f, n.midi, n.cents, dt, dip);
   }
 

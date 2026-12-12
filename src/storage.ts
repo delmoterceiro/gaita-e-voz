@@ -13,6 +13,8 @@ export interface Progress {
   last?: string;
   /** Música escolhida e etapa em que parou, por música. */
   song?: string;
+  /** Último capítulo de teoria aberto. */
+  theory?: string;
   at: Record<string, string>;
 }
 

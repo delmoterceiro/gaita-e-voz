@@ -1,5 +1,5 @@
 // Abas "Lições" e "Músicas": sequências na tela, com conferência e avanço automático.
-import { HOLE_TO_MIDI, holeOf, noteName } from '../harmonica/harmonica';
+import { HOLE_TO_MIDI, holeOf } from '../harmonica/harmonica';
 import type { DetectedNote } from '../detection/analyze';
 import { Coach, type HelpLog } from '../lessons/coach';
 import { COURSE, HITS_TO_PASS, collapseRepeats, type CourseItem, type PracticeStep, type SongNote } from '../lessons/course';
@@ -9,6 +9,8 @@ import { LESSON_HOLD_MS, lessonTarget, matchLessonRecording } from '../lessons/l
 import { recordLesson, saveProgress, type Progress } from '../storage';
 import { playTone } from '../audio/tone';
 import { SongPlayer } from '../audio/songPlayer';
+import { LESSON_NOTES } from '../theory/chapters';
+import { noteChip } from './chips';
 import { $, escapeHtml } from './dom';
 import { highlightHarp } from './harp';
 
@@ -42,7 +44,9 @@ export interface LessonView {
   readonly hearing: boolean;
 }
 
-export function createLessonView(progress: Progress, getTol: () => number, muteUntil: (t: number) => void): LessonView {
+export function createLessonView(
+  progress: Progress, getTol: () => number, muteUntil: (t: number) => void, openTheory: (id: string) => void,
+): LessonView {
   const hints = new HintFilter();
   const player = new SongPlayer();
   const helpByItem = new Map<string, HelpLog>();
@@ -184,15 +188,6 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
   }
 
   // ----- tela -----
-  /** Notas com duração: largura proporcional às batidas; nas canções, também nota e sílaba. */
-  // meia batida ficaria estreita demais para a sílaba: compensa na nota pontuada
-  const chipBeats = (b: number): number => (b === 0.5 ? 0.7 : b === 1.5 ? 1.3 : b);
-  function noteChip(n: SongNote, cls: string): string {
-    const name = n.hole ? noteName(HOLE_TO_MIDI[n.hole]) : '';
-    const word = n.syllable ? `<i>${escapeHtml(n.syllable)}</i>` : '';
-    return `<span class="chip note ${cls}" style="--b:${chipBeats(n.beats)}"><b>${n.hole || '·'}</b>${name ? `<small>${name}</small>` : ''}${word}</span>`;
-  }
-
   function chips(seq: string[], marks?: boolean[], notes?: SongNote[]): string[] {
     const s = coach.state;
     return seq.map((h, k) => {
@@ -219,6 +214,12 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
     $('lessonbox').classList.toggle('hide', !isLesson);
     $('songctl').classList.toggle('hide', !isSong);
     $('tp-text').classList.toggle('hide', item.kind !== 'theory');
+    const info = LESSON_NOTES[item.id];
+    $('lnote').classList.toggle('hide', !info);
+    if (info) {
+      $('lskill').textContent = 'Habilidade: ' + info.skill;
+      $('ltheory').textContent = 'Ver teoria ' + info.chapter;
+    }
     if (isLesson) $('lseq').innerHTML = chips(seq, marks).join('');
     else {
       $('tp-title').textContent = item.kind === 'song' ? item.song.title : item.kind === 'theory' ? item.theory.title : item.kind === 'drill' ? `${item.label} (${hits()} de ${HITS_TO_PASS})` : '';
@@ -281,6 +282,7 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
   $('msong').innerHTML = TRAINING_SONGS.map((s) => `<option value="${s.id}">${escapeHtml(s.title)}</option>`).join('');
   $('msong').onchange = (e) => openTrack((e.target as HTMLSelectElement).value);
   $('lsel').onchange = (e) => open(Number((e.target as HTMLSelectElement).value));
+  $('ltheory').onclick = () => openTheory(LESSON_NOTES[item.id].chapter);
   $('lreset').onclick = restart;
   $('lback').onclick = restart;
   $('lrepeat').onclick = () => {

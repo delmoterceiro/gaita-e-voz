@@ -97,3 +97,18 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 .songpick select{flex:1}
 .songpick.hide{display:none}
 .part{flex-basis:100%;font-size:13px;color:var(--mut);line-height:1.2}
+
+/* Teoria */
+body[data-mode=teo] .stage{display:none}
+body[data-mode=teo] .harp{margin-top:8px}
+nav button{padding:0 6px}
+.teo{padding-top:14px}
+.teo select{width:100%;font-weight:600}
+.teo p{margin:10px 0}
+.teo h3{margin:12px 0 0;font:800 16px Outfit,sans-serif}
+.teo .ctl,.teo .seq{margin:8px 0}
+.teo button{padding:0 12px}
+.teo .teomsg{min-height:3em;margin:6px 0;font-weight:600;font-size:15px;line-height:1.5}
+button:disabled{opacity:.45;cursor:default}
+.lnote{margin:10px 0}
+.lnote p{margin:0 0 6px;font-size:15px}

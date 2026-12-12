@@ -33,12 +33,14 @@ export interface SongNote {
 export interface Song {
   id: string;
   title: string;
+  /** Passagens a treinar, se escolhidas à mão (senão, são achadas por regra). */
+  passages?: string[][];
   /** Compassos de 4 batidas. */
   bars: SongNote[][];
 }
 
 /** "5 5 -5:2" → notas; sem ":", a nota dura uma batida. Sílabas separadas por espaço; "_" vira espaço. */
-const bar = (s: string, lyric = ''): SongNote[] => {
+export const bar = (s: string, lyric = ''): SongNote[] => {
   const syl = lyric ? lyric.split(' ') : [];
   return s.split(' ').map((x, i) => {
     const [hole, beats] = x.split(':');
@@ -93,7 +95,15 @@ export const songHoles = (s: Song): string[] => s.bars.flat().map((n) => n.hole)
 export type CourseItem =
   | { kind: 'lesson'; id: string; label: string; seq: string[]; lesson: Lesson }
   | { kind: 'theory'; id: string; label: string; seq: string[]; theory: Theory }
-  | { kind: 'song'; id: string; label: string; seq: string[]; song: Song };
+  | { kind: 'song'; id: string; label: string; seq: string[]; song: Song }
+  | {
+      kind: 'drill'; id: string; label: string; seq: string[];
+      /** Etapa do treino da música, 1 a 4. */
+      stage: number;
+      title: string;
+      tip: string;
+      bars: SongNote[][];
+    };
 
 const lesson = (i: number): CourseItem => ({ kind: 'lesson', id: LESSONS[i].id, label: LESSONS[i].t, seq: LESSONS[i].seq, lesson: LESSONS[i] });
 const theory = (id: string): CourseItem => {

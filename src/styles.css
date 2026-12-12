@@ -93,3 +93,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 .report{margin-top:12px;font-size:15px}
 /* nomes longos na lista não passam da largura da tela */
 #lsel{max-width:100%}
+.songpick{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px}
+.songpick select{flex:1}
+.songpick.hide{display:none}
+.part{flex-basis:100%;font-size:13px;color:var(--mut);line-height:1.2}

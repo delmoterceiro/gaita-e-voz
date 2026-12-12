@@ -109,7 +109,7 @@ export class Coach {
   private hardStep = 0;
   private causes = new CauseLog();
 
-  constructor(private seq: string[], private help: HelpLog = new Map(), private assist = true) {
+  constructor(private seq: string[], private help: HelpLog = new Map(), private assist = true, private maxRestarts = MAX_RESTARTS) {
     this.state = newSequence(seq);
   }
 
@@ -174,7 +174,7 @@ export class Coach {
     this.stuck = 0;
     this.causes = new CauseLog();
     if (h.trained) return { type: 'notice', message: report(hole, cause), changed: false };
-    if (h.restarts < MAX_RESTARTS) {
+    if (h.restarts < this.maxRestarts) {
       h.restarts++;
       this.restart();
       const intro = step ? `Vamos retomar do ${this.seq[0]} para treinar a passagem até o ${hole}.` : `Vamos com calma no ${hole}.`;

@@ -1,8 +1,9 @@
-// Aba "Lição de gaita": lições, teoria e canções na tela, com avanço automático.
+// Abas "Lições" e "Músicas": sequências na tela, com conferência e avanço automático.
 import { HOLE_TO_MIDI, holeOf, noteName } from '../harmonica/harmonica';
 import type { DetectedNote } from '../detection/analyze';
 import { Coach, type HelpLog } from '../lessons/coach';
 import { COURSE, HITS_TO_PASS, collapseRepeats, type CourseItem, type PracticeStep, type SongNote } from '../lessons/course';
+import { TRAINING_SONGS, buildTraining, stageOf } from '../lessons/training';
 import { diagnose, hintText, HintFilter } from '../lessons/feedback';
 import { LESSON_HOLD_MS, lessonTarget, matchLessonRecording } from '../lessons/lessons';
 import { recordLesson, saveProgress, type Progress } from '../storage';
@@ -13,9 +14,14 @@ import { highlightHarp } from './harp';
 
 const NEXT_SECONDS = 6;
 const THEORY_SECONDS = 3;
+/** Trechos curtos de música: pausa menor entre as repetições. */
+const DRILL_SECONDS = 3;
+/** Compassos visíveis por vez numa música longa. */
+const WINDOW_BARS = 4;
 const INTRO: Record<CourseItem['kind'], string> = {
   lesson: 'Toque o furo destacado e segure até ele ficar verde.',
   theory: 'Toque o exemplo para continuar.',
+  drill: 'Toque a sequência destacada.',
   song: 'Aprenda sem pressa: toque o furo destacado. A canção espera por você.',
 };
 const secs = (s: number): string => s.toFixed(1).replace('.', ',') + ' s';
@@ -26,7 +32,8 @@ export interface LessonView {
   /** Detecção pausada (nota de referência ou canção tocando). */
   muted(): void;
   micOff(): void;
-  setActive(on: boolean): void;
+  /** Mostra as lições, o treino de músicas ou nada. */
+  show(tab: 'lic' | 'mus' | null): void;
   target(): number | null;
   checkRecording(notes: DetectedNote[]): void;
   /** Canção ou exemplo em andamento. */
@@ -40,9 +47,12 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
   const player = new SongPlayer();
   const helpByItem = new Map<string, HelpLog>();
   let active = false;
-  let idx = Math.max(0, COURSE.findIndex((c) => c.id === progress.last));
-  let item: CourseItem = COURSE[idx];
-  let coach = new Coach(item.seq, undefined, item.kind === 'lesson');
+  /** 'lic' ou o id da música em treino. */
+  let track = 'lic';
+  let course: CourseItem[] = COURSE;
+  let idx = 0;
+  let item: CourseItem = course[0];
+  let coach = new Coach(item.seq);
   let countdown = 0;
   let playingNote = -1;
   let melodyOn = false;
@@ -63,28 +73,51 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
   const practice = (): PracticeStep[] | undefined => (item.kind === 'theory' ? item.theory.practice : undefined);
   const intro = (): string => {
     const steps = practice();
-    if (!steps) return INTRO[item.kind];
+    if (!steps) return item.kind === 'drill' ? item.tip : INTRO[item.kind];
     return stepDone ? 'Muito bem! Repita o passo ou siga adiante.' : steps[stepIdx].text;
   };
 
   // ----- navegação -----
-  const next = (): CourseItem | undefined => COURSE[idx + 1];
+  const next = (): CourseItem | undefined => course[idx + 1];
+  /** Lições e trechos de música contam 3 acertos e têm ajuda automática. */
+  const counted = (): boolean => item.kind === 'lesson' || item.kind === 'drill';
+
+  function remember(id: string): void {
+    if (track === 'lic') progress.last = id;
+    else {
+      progress.song = track;
+      progress.at[track] = id;
+    }
+    saveProgress(progress);
+  }
+
+  function openTrack(t: string): void {
+    track = t;
+    const song = TRAINING_SONGS.find((s) => s.id === t);
+    course = song ? buildTraining(song) : COURSE;
+    $('lsel').innerHTML = course
+      .map((c, i) => `<option value="${i}">${escapeHtml(c.kind === 'lesson' ? 'Lição ' + c.label : c.label)}</option>`)
+      .join('');
+    if (song) $<HTMLSelectElement>('msong').value = t;
+    const at = song ? progress.at[t] : progress.last;
+    open(Math.max(0, course.findIndex((c) => c.id === at)));
+  }
 
   function open(i: number): void {
     stopCountdown();
     player.stop();
     idx = i;
-    item = COURSE[i];
+    item = course[i];
     stepIdx = 0;
     stepDone = false;
     // lição já concluída: refazer exige novos acertos
-    if (item.kind === 'lesson' && hits() >= HITS_TO_PASS) progress.hits[item.id] = 0;
-    progress.last = item.id;
-    saveProgress(progress);
+    if (counted() && hits() >= HITS_TO_PASS) progress.hits[item.id] = 0;
+    remember(item.id);
     let help = helpByItem.get(item.id);
     if (!help) helpByItem.set(item.id, (help = new Map()));
     // canção e teoria: só conferem as notas, sem recomeço automático
-    coach = new Coach(item.seq, help, item.kind === 'lesson');
+    // trecho de música: a primeira dificuldade já leva ao treino da passagem
+    coach = new Coach(item.seq, help, counted(), item.kind === 'drill' ? 0 : undefined);
     $('r-lic').textContent = '';
     say(intro());
     render();
@@ -121,9 +154,8 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
   function finishItem(text: string, seconds = NEXT_SECONDS): void {
     const n = next();
     if (item.kind !== 'theory') $('lrepeat').classList.remove('hide');
-    if (!n) return say(text + ' Você completou todo o caminho. Parabéns!', true);
-    progress.last = n.id; // se fechar agora, o app abre no próximo
-    saveProgress(progress);
+    if (!n) return say(text + (track === 'lic' ? ' Você completou todo o caminho. Parabéns!' : ' Agora experimente o botão 3, no tempo.'), true);
+    remember(n.id); // se fechar agora, o app abre no próximo
     countTo((s) => `${text} Próxima em ${s}…`, seconds, () => open(idx + 1));
   }
 
@@ -131,8 +163,16 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
     if (item.kind === 'theory') return finishItem('Isso mesmo!', THEORY_SECONDS);
     if (item.kind === 'song') {
       progress.hits[item.id] = 1; // libera o destaque de "No tempo"
+      saveProgress(progress);
       render();
       return finishItem('Muito bem! Você tocou a canção inteira.');
+    }
+    if (item.kind === 'drill') {
+      progress.hits[item.id] = hits() + 1;
+      saveProgress(progress);
+      render();
+      if (hits() >= HITS_TO_PASS) return finishItem('Trecho dominado!');
+      return countTo((s) => `Boa! Acerto ${hits()} de ${HITS_TO_PASS}. De novo em ${s}…`, DRILL_SECONDS, restart);
     }
     const old = recordLesson(progress, item.id, seconds);
     progress.hits[item.id] = hits() + 1;
@@ -167,6 +207,10 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
     const seq = coach.state.seq;
     const isLesson = item.kind === 'lesson';
     const isSong = item.kind === 'song';
+    const music = track !== 'lic';
+    $('msongbox').classList.toggle('hide', !music);
+    $('lselname').textContent = music ? 'Etapa' : 'Lição';
+    $('tp-title').classList.toggle('hide', music && isSong);
     $<HTMLSelectElement>('lsel').value = String(idx);
     $('l-title').textContent = item.label.replace(/^\d · /, '');
 
@@ -174,19 +218,23 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
     $('ltop').classList.toggle('hide', !active || isLesson);
     $('lessonbox').classList.toggle('hide', !isLesson);
     $('songctl').classList.toggle('hide', !isSong);
-    $('tp-text').classList.toggle('hide', isSong);
+    $('tp-text').classList.toggle('hide', item.kind !== 'theory');
     if (isLesson) $('lseq').innerHTML = chips(seq, marks).join('');
     else {
-      $('tp-title').textContent = item.kind === 'song' ? item.song.title : item.kind === 'theory' ? item.theory.title : '';
+      $('tp-title').textContent = item.kind === 'song' ? item.song.title : item.kind === 'theory' ? item.theory.title : item.kind === 'drill' ? `${item.label} (${hits()} de ${HITS_TO_PASS})` : '';
       $('tp-text').textContent = item.kind === 'theory' ? item.theory.text : '';
       const steps = practice();
-      const bars = item.kind === 'song' ? item.song.bars : steps?.[stepIdx].bars;
+      // no treino de passagem, a tela mostra só a passagem
+      const bars =
+        item.kind === 'song' ? item.song.bars
+          : item.kind === 'drill' ? (coach.phase === 'lesson' ? item.bars : undefined)
+          : steps?.[stepIdx].bars;
       const notes = bars?.flat();
       const all = notes ? chips(notes.map((n) => n.hole), marks, notes) : chips(seq, marks);
       let k = 0;
       $('tp-seq').innerHTML =
         bars
-          ? bars.map((b) => `<span class="tabbar">${b.map(() => all[k++]).join('')}</span>`).join('')
+          ? visibleBars(bars.map((b) => b.map(() => all[k++]).join('')), bars, !!marks)
           : all.join('');
       const playing = player.playing;
       const songDone = isSong && hits() > 0;
@@ -199,7 +247,7 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
       $('tp-step').classList.toggle('hide', !stepDone || playing);
       $('tp-step').textContent = steps && stepIdx === steps.length - 1 ? 'Concluir' : 'Próximo passo';
       $('tp-bar').parentElement!.classList.toggle('hide', !!steps);
-      $('tp-skip').textContent = isSong ? 'Pular canção' : 'Pular';
+      $('tp-skip').textContent = isSong ? 'Pular canção' : music ? 'Pular etapa' : 'Pular';
       $('tp-skip').classList.toggle('hide', !next());
       $('tempo').textContent = playing && !melodyOn ? 'Parar' : '3 · No tempo';
     }
@@ -211,25 +259,40 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
     if (active) highlightHarp(null, target());
   }
 
+  /** Música longa: só o trecho da nota atual, para caber na tela. */
+  function visibleBars(html: string[], bars: SongNote[][], all: boolean): string {
+    const wrap = (b: string): string => `<span class="tabbar">${b}</span>`;
+    if (all || bars.length <= WINDOW_BARS) return html.map(wrap).join('');
+    const note = player.playing ? Math.max(0, playingNote) : Math.min(coach.state.step, bars.flat().length - 1);
+    let end = 0;
+    const at = bars.findIndex((b) => note < (end += b.length));
+    const part = Math.floor(at / WINDOW_BARS);
+    return (
+      `<span class="part">Parte ${part + 1} de ${Math.ceil(bars.length / WINDOW_BARS)}</span>` +
+      html.slice(part * WINDOW_BARS, (part + 1) * WINDOW_BARS).map(wrap).join('')
+    );
+  }
+
   function target(): number | null {
     return coach.state.seq.length ? lessonTarget(coach.state) : null;
   }
 
   // ----- controles -----
-  $('lsel').innerHTML = COURSE.map((c, i) => {
-    const label = c.kind === 'lesson' ? 'Lição ' + c.label : c.label;
-    return `<option value="${i}">${escapeHtml(label)}</option>`;
-  }).join('');
+  $('msong').innerHTML = TRAINING_SONGS.map((s) => `<option value="${s.id}">${escapeHtml(s.title)}</option>`).join('');
+  $('msong').onchange = (e) => openTrack((e.target as HTMLSelectElement).value);
   $('lsel').onchange = (e) => open(Number((e.target as HTMLSelectElement).value));
   $('lreset').onclick = restart;
   $('lback').onclick = restart;
   $('lrepeat').onclick = () => {
-    if (item.kind === 'lesson') progress.hits[item.id] = 0;
-    progress.last = item.id;
-    saveProgress(progress);
+    if (counted()) progress.hits[item.id] = 0;
+    remember(item.id);
     restart();
   };
-  $('tp-skip').onclick = () => next() && open(idx + 1);
+  $('tp-skip').onclick = () => {
+    // nas músicas, pula a etapa inteira (ex.: todas as passagens)
+    const to = track === 'lic' ? idx + 1 : course.findIndex((c, i) => i > idx && stageOf(c) > stageOf(item));
+    if (course[to]) open(to);
+  };
   $('lref').onclick = () => {
     const t = target();
     if (t === null) return;
@@ -249,6 +312,7 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
         if (ended && at === stepIdx) stepDone = true;
       });
     }
+    if (item.kind === 'drill') return run(item.bars, 60, { melody: true, click: false, countIn: false }, 'Ouça…');
     // exemplo da teoria: uma nota por batida
     const holes = item.seq.map((hole) => ({ hole, beats: 1 }));
     run([holes], 60, { melody: true, click: false, countIn: false }, 'Ouça o exemplo…');
@@ -312,7 +376,7 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
   }
 
   // ----- quadro ao vivo -----
-  open(idx);
+  openTrack('lic');
 
   return {
     get busy() {
@@ -330,9 +394,12 @@ export function createLessonView(progress: Progress, getTol: () => number, muteU
       if (countdown || player.playing || coach.state.done) return;
       if (coach.state.step || coach.phase !== 'lesson') restart();
     },
-    setActive(on) {
+    show(tab) {
+      const on = tab !== null;
       active = on;
       if (!on) player.stop();
+      const t = tab === 'mus' ? (track !== 'lic' ? track : progress.song ?? TRAINING_SONGS[0].id) : 'lic';
+      if (on && t !== track) openTrack(t);
       $('lstat').classList.toggle('hide', !on);
       $('lact').classList.toggle('hide', !on);
       render();

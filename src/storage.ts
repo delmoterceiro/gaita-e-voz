@@ -11,6 +11,9 @@ export interface Progress {
   hits: Record<string, number>;
   /** Item do curso em que o aluno parou. */
   last?: string;
+  /** Música escolhida e etapa em que parou, por música. */
+  song?: string;
+  at: Record<string, string>;
 }
 
 export function loadProgress(storage: Storage | undefined = globalThis.localStorage): Progress {
@@ -20,7 +23,7 @@ export function loadProgress(storage: Storage | undefined = globalThis.localStor
   } catch {
     /* dados corrompidos: começa do zero */
   }
-  return { ...p, best: p.best || {}, hits: p.hits || {} };
+  return { ...p, best: p.best || {}, hits: p.hits || {}, at: p.at || {} };
 }
 
 export function saveProgress(p: Progress, storage: Storage | undefined = globalThis.localStorage): void {
